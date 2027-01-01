@@ -1,26 +1,38 @@
 <!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Diagram Desk</title>
 <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined&display=block">
 <style>
-body{margin:0;padding:8px;font:13px Segoe UI,sans-serif;background:#eef3f1;color:#14332c}
-div.r{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px;align-items:center}
-button,select,input{font:inherit;padding:4px 7px;border:1px solid #9db8b0;border-radius:3px;background:#fff;color:inherit}
-button:hover{background:#dcebe6}#ins{background:#14594a;color:#fff}
-svg{width:100%;max-width:700px;background:#fff;border:1px solid #9db8b0;touch-action:none;display:block}
-:focus-visible{outline:2px solid #d0006f}
+:root{--pri:#006a60;--on:#fff;--tone:#cde8e1;--surf:#f4fbf8;--card:#e9efec;--ink:#161d1b;--line:#6f7976}
+body{margin:0;padding:12px;font:13px Roboto,Segoe UI,sans-serif;background:var(--surf);color:var(--ink)}
+div.r{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;align-items:center}
+#tools,#acts,#geo{background:var(--card);border-radius:16px;padding:8px}
+button{display:inline-flex;align-items:center;gap:6px;font:500 13px Roboto,Segoe UI,sans-serif;min-height:32px;padding:0 14px;border:0;border-radius:20px;background:var(--tone);color:#06201c;cursor:pointer}
+button:hover{filter:brightness(.95);box-shadow:0 1px 3px #0004}
+#ins,#plot,#lab{background:var(--pri);color:var(--on)}
+select,input:not([type=checkbox]):not([type=color]):not([type=file]){font:inherit;min-height:30px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:inherit}
+input[type=checkbox]{accent-color:var(--pri)}
+.i{font-family:'Material Symbols Outlined';font-size:18px;line-height:1}
+svg{width:100%;max-width:700px;background:#fff;border-radius:12px;box-shadow:0 1px 4px #0003;touch-action:none;display:block}
+:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
 </style></head><body>
 <div class="r"><select id="cat"></select></div><div class="r" id="tools"></div>
 <div class="r"><input id="txt" size="14" placeholder="Label, e.g. H_2O"><button id="lab">Add label</button>
 <input id="fx" size="14" value="abs(x-2)+1"><button id="plot">Plot y =</button></div>
 <div class="r"><label>x from <input id="x0" type="number" step="any" value="-6" style="width:56px"></label><label>to <input id="x1" type="number" step="any" value="6" style="width:56px"></label><label>step <input id="sx" type="number" step="any" value="1" style="width:56px"></label><label>y from <input id="y0" type="number" step="any" value="-6" style="width:56px"></label><label>to <input id="y1" type="number" step="any" value="6" style="width:56px"></label><label>step <input id="sy" type="number" step="any" value="1" style="width:56px"></label><button id="scale">Apply scale</button></div>
-<div class="r"><label>Paper <select id="bg"><option>Graph paper</option><option>Square grid</option><option>Dotted</option><option>Isometric</option><option>Plain</option></select></label><label><input type="checkbox" id="keep"> Print paper in Word</label>
+<div class="r"><label>Paper <select id="bg"><option>Graph paper</option><option>Square grid</option><option>Dotted</option><option>Isometric</option><option>Plain</option></select></label><label><input type="checkbox" id="keep" checked> Print paper in Word</label>
 <label>Colour <input type="color" id="col" value="#000000"></label><label>Line <select id="wid"><option value="1">Thin</option><option value="2" selected>Medium</option><option value="3.5">Thick</option></select></label></div>
+<div class="r"><label>x <input id="px" type="number" step="any" style="width:56px"></label><label>y <input id="py" type="number" step="any" style="width:56px"></label></div>
+<div class="r" id="geo"></div>
+<div class="r"><label>Labels <select id="lm"><option value="show">Show</option><option value="abc">A, B, C</option><option value="blank">Blanks</option></select></label><label><input type="checkbox" id="bw"> Black and white</label><label>Zoom <select id="zoom"><option value="100">100%</option><option value="150">150%</option><option value="200">200%</option></select></label></div>
+<div class="r"><input id="tn" size="12" placeholder="Template name"><select id="tpl" aria-label="Saved templates"></select><label>Open file <input type="file" id="open" accept=".json"></label></div>
 <div class="r" id="acts"></div>
-<svg id="s" viewBox="0 0 600 600" tabindex="0"></svg>
+<div style="overflow:auto"><svg id="s" viewBox="0 0 600 600" tabindex="0"></svg></div>
 <div class="r" style="margin-top:6px"><button id="ins">Insert into Word</button><button id="png">Download PNG</button><label>Add picture <input type="file" id="pic" accept="image/*"></label></div>
 <div id="msg" role="status">Choose a shape, then drag it or its pink handles. Shift-click selects two lines.</div>
 <script>
 const $=i=>document.getElementById(i),S=$('s');let O=[],sel=[],hist=[],drag=null,grid=true,snap=true;
-const say=t=>$('msg').textContent=t, save=()=>{hist.push(JSON.stringify(O));if(hist.length>60)hist.shift()};
+const say=t=>$('msg').textContent=t, save=()=>{redo=[];hist.push(JSON.stringify(O));if(hist.length>60)hist.shift()};
 const L=(a,b,x='')=>`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" ${x}/>`,
 P=(q,c)=>`<path d="M${q.map(p=>p.join(' ')).join('L')}${c?'Z':''}"/>`,
 C=(c,r,x='')=>`<circle cx="${c[0]}" cy="${c[1]}" r="${r}" ${x}/>`,
@@ -95,19 +107,11 @@ Biology:{'animal cell':[[300,300],[480,300]],'plant cell':[[160,180],[440,420]]}
 function add(t,p,s,k){save();O.push({t,p:JSON.parse(JSON.stringify(p)),s,k,c:$('col').value,w:$('wid').value});sel=[O.length-1];render()}
 function menu(){$('tools').innerHTML='';for(const n in cats[$('cat').value]){const b=document.createElement('button');b.textContent=n;b.onclick=()=>{const q=cats[$('cat').value][n];if(!q)add('axes',[[0,0]],null,n=='4 axes');else add(D[n]?n:'polygon',q,n=='element box'||$('cat').value=='Statistics'?$('txt').value.trim():undefined)};$('tools').append(b)}}
 function body(o){return o.t=='raw'?`<g transform="translate(${o.p[0]})">${o.s}</g>`:D[o.t](o.p,o)}
-function render(){const g=paper();
-S.innerHTML=g+`<g id="art" fill="none" color="#000" stroke="currentColor" stroke-width="2">${O.map((o,i)=>`<g data-i="${i}" pointer-events="all" ${sel.includes(i)?'style="filter:drop-shadow(0 0 3px #d0006f)"':''}><g color="${o.c||"#000"}" stroke="currentColor" stroke-width="${o.w||2}">${body(o)}</g><g stroke="transparent" stroke-width="12">${o.t=="image"?"":body(o).replace(/<text.*?<\/text>/g,"").replace(/stroke-width="5"/g,"")}</g></g>`).join('')}</g>`+
-(sel.length==1&&!['raw','axes','graph'].includes(O[sel[0]].t)&&O[sel[0]].t!='label'?O[sel[0]].p.map((p,j)=>C(p,7,`data-h="${j}" fill="#d0006f" opacity=".7"`)).join(''):'')}
 const pt=e=>{const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(S.getScreenCTM().inverse());return[q.x,q.y]},sn=v=>snap?Math.round(v/10)*10:Math.round(v);
-S.onpointerdown=e=>{S.focus();const h=e.target.dataset.h,g=e.target.closest('[data-i]');
-if(h!=null)drag={h:+h};else if(g){const i=+g.dataset.i;if(e.shiftKey)sel=[...sel.filter(x=>x!=i),i].slice(-2);else sel=[i];drag={}}else{sel=[];render();return}
-save();drag.a=pt(e);drag.p=JSON.parse(JSON.stringify(O[sel[sel.length-1]].p));S.setPointerCapture(e.pointerId);render()};
-S.onpointermove=e=>{if(!drag)return;const q=pt(e),o=O[sel[sel.length-1]],dx=q[0]-drag.a[0],dy=q[1]-drag.a[1];
-if(drag.h!=null)o.p[drag.h]=[sn(q[0]),sn(q[1])];else{const fine=o.t=='label';o.p=drag.p.map(p=>[p[0]+(fine?Math.round(dx):sn(dx)),p[1]+(fine?Math.round(dy):sn(dy))])}render()};
 S.onpointerup=S.onpointercancel=()=>drag=null;
 function del(){save();O=O.filter((_,i)=>!sel.includes(i));sel=[];render()}
-S.onkeydown=e=>{const m={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(m&&sel.length){e.preventDefault();save();const k=e.shiftKey?10:1;sel.forEach(i=>O[i].p=O[i].p.map(p=>[p[0]+m[0]*k,p[1]+m[1]*k]));render()}if(e.key=='Delete'||e.key=='Backspace'){e.preventDefault();del()}};
-const lines=()=>sel.map(i=>O[i]).filter(o=>['line','arrow','double arrow','dashed'].includes(o.t)).map(o=>o.p);
+S.onkeydown=e=>{const m={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(m&&sel.length){e.preventDefault();save();const k=e.shiftKey?10:1;sel.forEach(i=>mv(O[i],m[0]*k,m[1]*k));render()}if(e.key=='Delete'||e.key=='Backspace'){e.preventDefault();del()}};
+const lines=()=>sel.map(i=>O[i]).filter(o=>['line','arrow','double arrow','dashed','cline'].includes(o.t)).map(o=>o.p);
 const unit=(a,b)=>{const d=dist(a,b)||1;return[(b[0]-a[0])/d,(b[1]-a[1])/d]},go=(p,u,k)=>[p[0]+u[0]*k,p[1]+u[1]*k];
 function cross(){const l=lines();if(l.length<2)return say('Shift-click two lines first.');const[[a,b],[c,d]]=l,r=[b[0]-a[0],b[1]-a[1]],s=[d[0]-c[0],d[1]-c[1]],n=r[0]*s[1]-r[1]*s[0];if(Math.abs(n)<1e-6)return say('Those lines are parallel.');
 const o=go(a,r,((c[0]-a[0])*s[1]-(c[1]-a[1])*s[0])/n),far=(x,y)=>unit(o,dist(o,x)>dist(o,y)?x:y);return{o,u:far(a,b),v:far(c,d)}}
@@ -116,9 +120,9 @@ const acts={
 add('raw',[[0,0]],`<path d="M${a}A32 32 0 0 ${u[0]*v[1]-u[1]*v[0]>0?1:0} ${b}"/>`);add('label',[go(o,m,55)],Math.round(deg*10)/10+'°')},
 'Angle bisector':()=>{const x=cross();if(x)add('dashed',[x.o,go(x.o,unit([0,0],[x.u[0]+x.v[0],x.u[1]+x.v[1]]),160)])},
 'Perpendicular bisector':()=>{const l=lines()[0];if(!l)return say('Select a line first.');const[a,b]=l,m=[(a[0]+b[0])/2,(a[1]+b[1])/2],u=unit(a,b),n=[u[1],-u[0]];add('right angle',[go(m,n,100),m,b]);add('dashed',[go(m,n,100),go(m,n,-100)])},
-Undo:()=>{if(hist.length){O=JSON.parse(hist.pop());sel=[];render()}},Delete:del,
-Duplicate:()=>{if(!sel.length)return say('Select something first.');save();const n=sel.map(i=>{const o=JSON.parse(JSON.stringify(O[i]));o.p=o.p.map(p=>[p[0]+20,p[1]+20]);return O.push(o)-1});sel=n;render()},'Snap on/off':()=>{snap=!snap;say('Snap is '+(snap?'on':'off'))},Clear:()=>{save();O=[];sel=[];render()}};
-for(const n in acts){const b=document.createElement('button');b.textContent=n;b.onclick=acts[n];$('acts').append(b)}
+Delete:del,
+Duplicate:()=>{if(!sel.length)return say('Select something first.');save();const n=sel.map(i=>{const o=JSON.parse(JSON.stringify(O[i]));mv(o,20,20);if(o.gid)o.gid+=1;return O.push(o)-1});sel=n;render()},'Snap on/off':()=>{snap=!snap;say('Snap is '+(snap?'on':'off'))},Clear:()=>{save();O=[];sel=[];render()}};
+for(const n in acts){const b=document.createElement('button');b.innerHTML=`<span class="i" aria-hidden="true">${({'Angle between':'architecture','Angle bisector':'call_split','Perpendicular bisector':'vertical_align_center',Undo:'undo',Delete:'delete',Duplicate:'content_copy','Snap on/off':'grid_4x4',Clear:'layers_clear'})[n]||'build'}</span>${n}`;b.onclick=acts[n];$('acts').append(b)}
 function paper(){const k=$('bg').value;if(k=='Plain')return '';let g='';
 const ln=(a,b,c,w=1)=>g+=L(a,b,`stroke="${c}" stroke-width="${w}"`);
 if(k=='Isometric'){for(let c=-360;c<=960;c+=30){ln([0,c],[600,c-346.4],'#cfe3da');ln([0,c],[600,c+346.4],'#cfe3da')}for(let x=0;x<=600;x+=26)ln([x,0],[x,600],'#cfe3da')}
@@ -235,13 +239,40 @@ let s=L([x,y-10],[x,b])+L([x,b],[x+w+10,b]),d=w/n;const pts=v.map((q,i)=>[x+d*(i
 v.forEach((q,i)=>{if(k!='line')s+=`<rect x="${x+d*i+(k=='bar'?d*.2:0)}" y="${pts[i][1]}" width="${d*(k=='bar'?.6:1)}" height="${b-pts[i][1]}"/>`;s+=T([pts[i][0],pts[i][1]-6],String(q),13)+T([pts[i][0],b+16],String(i+1),12)});
 return k=='line'?s+P(pts)+pts.map(a=>C(a,3,'fill="currentColor"')).join(''):s}}
 cats.Statistics={};for(const[n,k]of[['bar chart','bar'],['histogram','histogram'],['pie chart','pie'],['line graph','line']]){D[n]=chart(k);cats.Statistics[n]=[[150,180],[450,420]]}
+// coordinate geometry
+const inv=(q,v=view())=>[v.x0+(q[0]-40)*(G.x1-v.x0)/520,v.y0+(560-q[1])*(G.y1-v.y0)/520];
+const px=(a,v=view())=>[v.X(a[0]),v.Y(a[1])],r2=n=>String(+n.toFixed(2));
+const gs=q=>{if(!snap)return q;const a=inv(q);return px([Math.round(a[0]*2/G.sx)*G.sx/2,Math.round(a[1]*2/G.sy)*G.sy/2])};
+D.point=(p,o)=>{const a=inv(p[0]);return C(p[0],5,'fill="currentColor"')+T([p[0][0]+(o.k.show?34:12),p[0][1]-10],o.k.n+(o.k.show?`(${r2(a[0])}, ${r2(a[1])})`:''),14)};
+D.cline=p=>L(...p);
+let plotting=false;
+const needAxes=()=>{if(!O.some(o=>o.t=='axes'))add('axes',[[0,0]],null,true)};
+function point(q){const n=O.filter(o=>o.t=='point').length;add('point',[q],null,{n:String.fromCharCode(65+n%26)+(n>25?Math.floor(n/26):''),show:true})}
+const picked=()=>sel.map(i=>O[i]).filter(o=>o.t=='point').map(o=>o.p[0]);
+const two_=f=>()=>{const q=picked();if(q.length!=2)return say('Click one point, then Shift-click a second point.');f(q[0],q[1],inv(q[0]),inv(q[1]))};
+const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
+const geo={
+'Add point':['add_location',()=>{const x=parseFloat($('px').value),y=parseFloat($('py').value);if(isNaN(x)||isNaN(y))return say('Type both x and y.');needAxes();const v=view();if(x<v.x0||x>G.x1||y<v.y0||y>G.y1)return say('That point is outside the graph. Change the scale first.');point(px([x,y]))}],
+'Click to plot':['ads_click',()=>{plotting=!plotting;if(plotting)needAxes();say(plotting?'Click the graph to place points. Press again to stop.':'Stopped placing points.')}],
+'Show/hide coordinates':['visibility',()=>{let t=sel.filter(i=>O[i].t=='point');if(!t.length)t=O.map((o,i)=>i).filter(i=>O[i].t=='point');if(!t.length)return say('Add a point first.');save();const show=!O[t[0]].k.show;t.forEach(i=>O[i].k.show=show);render()}],
+'Join':['polyline',()=>{const q=picked();if(q.length<2)return say('Shift-click two or more points.');const n=q.length==2?1:q.length;for(let i=0;i<n;i++)add('cline',[q[i],q[(i+1)%q.length]])}],
+'Distance':['straighten',two_((p,q,a,b)=>add('label',[mid(p,q)],'d = '+r2(Math.hypot(b[0]-a[0],b[1]-a[1]))))],
+'Midpoint':['adjust',two_((p,q)=>point(mid(p,q)))],
+'Line and equation':['function',two_((p,q,a,b)=>{const v=view(),dx=b[0]-a[0],dy=b[1]-a[1];if(!dx&&!dy)return say('Choose two different points.');
+let t0=-Infinity,t1=Infinity;for(const[c,d,lo,hi]of[[a[0],dx,v.x0,G.x1],[a[1],dy,v.y0,G.y1]])if(d){const u=(lo-c)/d,w=(hi-c)/d;t0=Math.max(t0,Math.min(u,w));t1=Math.min(t1,Math.max(u,w))}
+const at=t=>px([a[0]+dx*t,a[1]+dy*t]);add('cline',[at(t0),at(t1)]);
+let e;if(!dx)e='x = '+r2(a[0]);else{const m=dy/dx,c=a[1]-m*a[0];e='y = '+(+m.toFixed(2)?r2(m)+'x':'')+(+m.toFixed(2)?(+c.toFixed(2)?(c>0?' + ':' − ')+r2(Math.abs(c)):''):r2(c))}
+add('label',[at((t0+t1)/2+.15*(t1-t0))],e)})],
+'Area':['square_foot',()=>{const q=picked();if(q.length<3)return say('Shift-click three or more points, going round the shape.');const a=q.map(p=>inv(p));let s=0;a.forEach((p,i)=>{const n=a[(i+1)%a.length];s+=p[0]*n[1]-n[0]*p[1]});add('label',[q.reduce((m,p)=>[m[0]+p[0]/q.length,m[1]+p[1]/q.length],[0,0])],'Area = '+r2(Math.abs(s)/2))}]};
+const btn=(icon,text)=>`<span class="i" aria-hidden="true">${icon}</span>${text}`;
+for(const n in geo){const b=document.createElement('button');b.innerHTML=btn(geo[n][0],n);b.onclick=geo[n][1];$('geo').append(b)}
 for(const n in cats)$('cat').add(new Option(n));$('cat').onchange=menu;
 cats['Physics and circuits']['inclined plane']&&(D['inclined plane']=D.polygon);
 $('lab').onclick=()=>{if($('txt').value)add('label',[[300,100]],$('txt').value)};
 $('plot').onclick=()=>{try{const v=$('fx').value;if(!curve(v).includes('M'))return say('Nothing to plot in this range. Change the scale.');add('graph',[[0,0]],v)}catch(e){say('Check the formula. Use * to multiply, e.g. 2*x+1.')}};
 $('scale').onclick=()=>{const n={};for(const k in G)n[k]=parseFloat($(k).value);
 if(!(n.x1>n.x0&&n.y1>n.y0&&n.sx>0&&n.sy>0&&n.x1>0&&n.y1>0))return say('Each "to" must be above 0 and above "from", and each step above 0.');
-if((n.x1-n.x0)/n.sx>40||(n.y1-n.y0)/n.sy>40)return say('Too many numbers to read. Use a bigger step.');G=n;render();say('Scale applied.')};
+if((n.x1-n.x0)/n.sx>40||(n.y1-n.y0)/n.sy>40)return say('Too many numbers to read. Use a bigger step.');save();const old=view(),keepG=O.filter(o=>o.t=='point'||o.t=='cline').map(o=>[o,o.p.map(q=>inv(q,old))]);G=n;const now=view();keepG.forEach(([o,a])=>o.p=a.map(q=>px(q,now)));render();say('Scale applied.')};
 $('pic').onchange=e=>{const r=new FileReader();r.onload=()=>add('image',[[100,100],[500,500]],r.result);if(e.target.files[0])r.readAsDataURL(e.target.files[0])};
 function png(done){if(!O.length)return say('Draw something first.');const b=$('art').getBBox(),x=b.x-20,y=b.y-20,w=b.width+40,h=b.height+40;
 const c=$('art').cloneNode(true);if($('keep').checked)c.insertAdjacentHTML('afterbegin',paper());c.querySelectorAll('[style]').forEach(n=>n.removeAttribute('style'));
@@ -250,5 +281,40 @@ im.onload=()=>{const k=document.createElement('canvas');k.width=w*3;k.height=h*3
 $('ins').onclick=()=>png((u,w)=>{if(!window.Office||!Office.context||!Office.context.document)return say('Open this inside Word to insert, or use Download PNG.');
 Office.context.document.setSelectedDataAsync(u.split(',')[1],{coercionType:Office.CoercionType.Image,imageWidth:Math.min(w*.7,450)},r=>say(r.status=='succeeded'?'Inserted into your document.':'Could not insert: '+r.error.message))});
 $('png').onclick=()=>png(u=>{const a=document.createElement('a');a.href=u;a.download='diagram.png';a.click()});
-if(window.Office)Office.onReady();menu();render();
+if(window.Office)Office.onReady();let redo=[];
+const cen=o=>o.rc||o.p.reduce((m,q)=>[m[0]+q[0]/o.p.length,m[1]+q[1]/o.p.length],[0,0]);
+const mv=(o,dx,dy)=>{o.p=o.p.map(q=>[q[0]+dx,q[1]+dy]);if(o.rc)o.rc=[o.rc[0]+dx,o.rc[1]+dy]};
+const tf=o=>o.rc?`transform="translate(${o.rc}) rotate(${o.r||0}) scale(${o.z||1}) translate(${-o.rc[0]},${-o.rc[1]})"`:'';
+function local(o,q){if(!o.rc)return q;const a=-(o.r||0)*Math.PI/180,x=q[0]-o.rc[0],y=q[1]-o.rc[1],z=o.z||1;return[o.rc[0]+(x*Math.cos(a)-y*Math.sin(a))/z,o.rc[1]+(x*Math.sin(a)+y*Math.cos(a))/z]}
+function render(){const bw=$('bw').checked,mode=$('lm').value;let k=0;const gray=t=>bw?t.replace(/#[0-9a-f]{6}/g,'#b8b8b8'):t;
+const art=O.map((o,i)=>{const c=bw?'#000':o.c||'#000',q=o.t=='label'&&mode!='show'?{...o,s:mode=='blank'?'______':String.fromCharCode(65+k++%26)}:o,b=body(q);
+return `<g data-i="${i}" pointer-events="all" ${tf(o)} ${sel.includes(i)?'style="filter:drop-shadow(0 0 3px #d0006f)"':''}><g color="${c}" stroke="currentColor" stroke-width="${o.w||2}">${b}</g><g stroke="transparent" stroke-width="12">${o.t=='image'?'':b.replace(/<text.*?<\/text>/g,'').replace(/stroke-width="5"/g,'')}</g></g>`}).join('');
+const o=sel.length==1&&O[sel[0]];S.innerHTML=gray(paper())+`<g id="art" fill="none" color="#000" stroke="currentColor" stroke-width="2">${art}</g>`+(o&&!['raw','axes','graph','point','label'].includes(o.t)?`<g ${tf(o)}>${o.p.map((p,j)=>C(p,7,`data-h="${j}" fill="#d0006f" opacity=".7"`)).join('')}</g>`:'');
+try{localStorage.setItem('dd',JSON.stringify({O,G}))}catch(e){say('Too large to auto-save. Use Save file.')}}
+S.onpointerdown=e=>{S.focus();if(plotting){point(gs(pt(e)));return}const h=e.target.dataset.h,g=e.target.closest('[data-i]');
+if(h!=null)drag={h:+h};else if(g){const i=+g.dataset.i,set=O[i].gid?O.map((o,j)=>o.gid==O[i].gid?j:-1).filter(j=>j>=0):[i];if(e.shiftKey)sel=[...sel.filter(x=>!set.includes(x)),...set];else if(!sel.includes(i))sel=set;drag={}}else{sel=[];render();return}
+save();drag.a=pt(e);drag.o=JSON.parse(JSON.stringify(sel.map(i=>O[i])));S.setPointerCapture(e.pointerId);render()};
+S.onpointermove=e=>{if(!drag)return;const q=pt(e);
+if(drag.h!=null){const o=O[sel[0]],l=local(o,q);o.p[drag.h]=o.t=='cline'?gs(l):[sn(l[0]),sn(l[1])]}else{let dx=q[0]-drag.a[0],dy=q[1]-drag.a[1];const fine=sel.length>1||['label','point'].includes(O[sel[0]].t);dx=fine?Math.round(dx):sn(dx);dy=fine?Math.round(dy):sn(dy);
+sel.forEach((i,n)=>{const o=O[i],s=drag.o[n];o.p=s.p;o.rc=s.rc;mv(o,dx,dy);if(o.t=='point'&&sel.length==1)o.p=[gs(o.p[0])]})}render()};
+const need=()=>sel.length||(say('Select something first.'),0);
+const exact=o=>['line','arrow','double arrow','dashed','cline','polygon'].includes(o.t)||D[o.t]==D.polygon;
+function change(r,z){if(!need())return;save();sel.forEach(i=>{const o=O[i];if(exact(o)){const c=cen(o),a=r*Math.PI/180;o.p=o.p.map(q=>{const x=(q[0]-c[0])*z,y=(q[1]-c[1])*z;return[c[0]+x*Math.cos(a)-y*Math.sin(a),c[1]+x*Math.sin(a)+y*Math.cos(a)]})}else{if(!o.rc){const b=S.querySelector(`[data-i="${i}"]`).getBBox();o.rc=[b.x+b.width/2,b.y+b.height/2]}o.r=(o.r||0)+r;o.z=(o.z||1)*z}});render()}
+const order=front=>{if(!need())return;save();const a=sel.map(i=>O[i]),b=O.filter(o=>!a.includes(o));O=front?[...b,...a]:[...a,...b];sel=a.map(o=>O.indexOf(o));render()};
+const group=id=>{if(!need())return;save();sel.forEach(i=>O[i].gid=id);render()};
+const read=()=>{try{return JSON.parse(localStorage.getItem('ddt'))||{}}catch(e){return{}}};
+function list(){$('tpl').innerHTML='';for(const n in read())$('tpl').add(new Option(n))}
+const more_={'Undo':['undo',()=>{if(hist.length){redo.push(JSON.stringify(O));O=JSON.parse(hist.pop());sel=[];render()}}],Redo:['redo',()=>{if(redo.length){hist.push(JSON.stringify(O));O=JSON.parse(redo.pop());sel=[];render()}}],
+'Rotate left':['rotate_left',()=>change(-15,1)],'Rotate right':['rotate_right',()=>change(15,1)],Bigger:['zoom_out_map',()=>change(0,1.15)],Smaller:['zoom_in_map',()=>change(0,1/1.15)],
+'To front':['flip_to_front',()=>order(1)],'To back':['flip_to_back',()=>order(0)],Group:['select_all',()=>group(Date.now())],Ungroup:['deselect',()=>group(0)],
+'Save file':['save',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({O,G})],{type:'application/json'}));a.download='drawing.json';a.click()}],
+'Save template':['bookmark_add',()=>{const n=$('tn').value.trim();if(!n||!O.length)return say('Draw something and type a template name.');const t=read();t[n]=sel.length?sel.map(i=>O[i]):O;try{localStorage.setItem('ddt',JSON.stringify(t));list();say('Template saved.')}catch(e){say('Could not save the template.')}}],
+'Insert template':['library_add',()=>{const t=read()[$('tpl').value];if(!t)return say('No template saved yet.');save();const id=Date.now(),start=O.length;O.push(...t.map(o=>({...o,gid:id})));sel=t.map((_,i)=>start+i);render()}]};
+menu();render();
+for(const n in more_){const b=document.createElement('button');b.innerHTML=btn(...[more_[n][0],n]);b.onclick=more_[n][1];$('acts').append(b)}
+$('lm').onchange=$('bw').onchange=render;$('zoom').onchange=()=>{S.style.maxWidth='none';S.style.width=$('zoom').value+'%'};
+function load(t){const d=JSON.parse(t);if(!Array.isArray(d.O))throw 0;save();O=d.O;G=d.G||G;sel=[];for(const k in G)$(k).value=G[k];render()}
+$('open').onchange=e=>{const r=new FileReader();r.onload=()=>{try{load(r.result)}catch(x){say('That is not a saved drawing.')}};if(e.target.files[0])r.readAsText(e.target.files[0])};
+list();try{const t=localStorage.getItem('dd');if(t)load(t)}catch(e){}
+for(const[id,ic]of[['ins','post_add'],['png','download'],['lab','label'],['plot','show_chart'],['scale','fit_screen']])$(id).innerHTML=btn(ic,$(id).textContent);
 </script></body></html>
