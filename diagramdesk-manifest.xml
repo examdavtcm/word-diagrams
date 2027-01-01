@@ -6,10 +6,10 @@
   <DefaultLocale>en-US</DefaultLocale>
   <DisplayName DefaultValue="Diagram Desk"/>
   <Description DefaultValue="Draw maths and science diagrams and insert them into Word."/>
-  <IconUrl DefaultValue="https://YOURNAME.github.io/word-diagrams/icon.png"/>
-  <HighResolutionIconUrl DefaultValue="https://YOURNAME.github.io/word-diagrams/icon.png"/>
-  <SupportUrl DefaultValue="https://YOURNAME.github.io/word-diagrams/taskpane.html"/>
+  <IconUrl DefaultValue="https://examdavtcm.github.io/word-diagrams/icon.png"/>
+  <HighResolutionIconUrl DefaultValue="https://examdavtcm.github.io/word-diagrams/icon.png"/>
+  <SupportUrl DefaultValue="https://examdavtcm.github.io/word-diagrams/taskpane.html"/>
   <Hosts><Host Name="Document"/></Hosts>
-  <DefaultSettings><SourceLocation DefaultValue="https://YOURNAME.github.io/word-diagrams/taskpane.html"/></DefaultSettings>
+  <DefaultSettings><SourceLocation DefaultValue="https://examdavtcm.github.io/word-diagrams/taskpane.html"/></DefaultSettings>
   <Permissions>ReadWriteDocument</Permissions>
 </OfficeApp>
