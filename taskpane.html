@@ -26,12 +26,13 @@ svg{width:100%;max-width:700px;background:#fff;border-radius:12px;box-shadow:0 1
 <div class="r" id="geo"></div>
 <div class="r"><label>Labels <select id="lm"><option value="show">Show</option><option value="abc">A, B, C</option><option value="blank">Blanks</option></select></label><label><input type="checkbox" id="bw"> Black and white</label><label>Zoom <select id="zoom"><option value="100">100%</option><option value="150">150%</option><option value="200">200%</option></select></label></div>
 <div class="r"><input id="tn" size="12" placeholder="Template name"><select id="tpl" aria-label="Saved templates"></select><label>Open file <input type="file" id="open" accept=".json"></label></div>
+<div class="r"><label>Shading <select id="pat"><option value="">None</option><option value="solid">Colour</option><option value="diagonal">Diagonal</option><option value="cross">Cross</option><option value="horizontal">Horizontal</option><option value="vertical">Vertical</option><option value="dots">Dots</option></select></label><input type="color" id="fc" value="#1e88e5" aria-label="Shading colour"></div>
 <div class="r" id="acts"></div>
 <div style="overflow:auto"><svg id="s" viewBox="0 0 600 600" tabindex="0"></svg></div>
 <div class="r" style="margin-top:6px"><button id="ins">Insert into Word</button><button id="png">Download PNG</button><label>Add picture <input type="file" id="pic" accept="image/*"></label></div>
 <div id="msg" role="status">Choose a shape, then drag it or its pink handles. Shift-click selects two lines.</div>
 <script>
-const $=i=>document.getElementById(i),S=$('s');let O=[],sel=[],hist=[],drag=null,grid=true,snap=true;
+const $=i=>document.getElementById(i),S=$('s');let guide=[],O=[],sel=[],hist=[],drag=null,grid=true,snap=true;
 const say=t=>$('msg').textContent=t, save=()=>{redo=[];hist.push(JSON.stringify(O));if(hist.length>60)hist.shift()};
 const L=(a,b,x='')=>`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" ${x}/>`,
 P=(q,c)=>`<path d="M${q.map(p=>p.join(' ')).join('L')}${c?'Z':''}"/>`,
@@ -90,7 +91,7 @@ return{x0,y0,X:x=>40+(x-x0)*520/(G.x1-x0),Y:y=>560-(y-y0)*520/(G.y1-y0)}}
 function axes(four){const{x0,y0,X,Y}=view(four),cl=(v,a,b)=>Math.min(Math.max(v,a),b),ox=X(cl(0,x0,G.x1)),oy=Y(cl(0,y0,G.y1));
 let s=L([40,oy],[575,oy])+L([ox,560],[ox,25])+head([ox,oy],[575,oy])+head([ox,oy],[ox,25]);if(ox>45)s+=head([ox,oy],[25,oy])+L([25,oy],[40,oy]);if(oy<555)s+=head([ox,oy],[ox,575])+L([ox,560],[ox,575]);
 const ticks=(a,b,k,f)=>{for(let n=Math.ceil(a/k);n*k<=b+1e-9;n++)if(n)f(n*k,+(n*k).toFixed(6)+'')};
-ticks(x0,G.x1,G.sx,(v,t)=>s+=L([X(v),oy-4],[X(v),oy+4])+T([X(v),oy+18],t,12));
+ticks(x0,G.x1,G.sx,(v,t)=>s+=L([X(v),oy-4],[X(v),oy+4])+T([X(v),oy+18],piText(v,t),12));
 ticks(y0,G.y1,G.sy,(v,t)=>s+=L([ox-4,Y(v)],[ox+4,Y(v)])+T([ox-18,Y(v)+4],t,12));
 return s+T([585,oy-8],'x')+T([ox+14,28],'y')+T([ox-12,oy+18],'O',14)}
 function curve(src){const f=Function('x','with(Math){return '+src.replace(/\^/g,'**')+'}'),{x0,y0,X,Y}=view();let d='',on=false;
@@ -108,7 +109,7 @@ function add(t,p,s,k){save();O.push({t,p:JSON.parse(JSON.stringify(p)),s,k,c:$('
 function menu(){$('tools').innerHTML='';for(const n in cats[$('cat').value]){const b=document.createElement('button');b.textContent=n;b.onclick=()=>{const q=cats[$('cat').value][n];if(!q)add('axes',[[0,0]],null,n=='4 axes');else add(D[n]?n:'polygon',q,n=='element box'||$('cat').value=='Statistics'?$('txt').value.trim():undefined)};$('tools').append(b)}}
 function body(o){return o.t=='raw'?`<g transform="translate(${o.p[0]})">${o.s}</g>`:D[o.t](o.p,o)}
 const pt=e=>{const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(S.getScreenCTM().inverse());return[q.x,q.y]},sn=v=>snap?Math.round(v/10)*10:Math.round(v);
-S.onpointerup=S.onpointercancel=()=>drag=null;
+S.onpointerup=S.onpointercancel=()=>{drag=null;if(guide.length){guide=[];render()}};
 function del(){save();O=O.filter((_,i)=>!sel.includes(i));sel=[];render()}
 S.onkeydown=e=>{const m={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(m&&sel.length){e.preventDefault();save();const k=e.shiftKey?10:1;sel.forEach(i=>mv(O[i],m[0]*k,m[1]*k));render()}if(e.key=='Delete'||e.key=='Backspace'){e.preventDefault();del()}};
 const lines=()=>sel.map(i=>O[i]).filter(o=>['line','arrow','double arrow','dashed','cline'].includes(o.t)).map(o=>o.p);
@@ -287,15 +288,15 @@ const mv=(o,dx,dy)=>{o.p=o.p.map(q=>[q[0]+dx,q[1]+dy]);if(o.rc)o.rc=[o.rc[0]+dx,
 const tf=o=>o.rc?`transform="translate(${o.rc}) rotate(${o.r||0}) scale(${o.z||1}) translate(${-o.rc[0]},${-o.rc[1]})"`:'';
 function local(o,q){if(!o.rc)return q;const a=-(o.r||0)*Math.PI/180,x=q[0]-o.rc[0],y=q[1]-o.rc[1],z=o.z||1;return[o.rc[0]+(x*Math.cos(a)-y*Math.sin(a))/z,o.rc[1]+(x*Math.sin(a)+y*Math.cos(a))/z]}
 function render(){const bw=$('bw').checked,mode=$('lm').value;let k=0;const gray=t=>bw?t.replace(/#[0-9a-f]{6}/g,'#b8b8b8'):t;
-const art=O.map((o,i)=>{const c=bw?'#000':o.c||'#000',q=o.t=='label'&&mode!='show'?{...o,s:mode=='blank'?'______':String.fromCharCode(65+k++%26)}:o,b=body(q);
-return `<g data-i="${i}" pointer-events="all" ${tf(o)} ${sel.includes(i)?'style="filter:drop-shadow(0 0 3px #d0006f)"':''}><g color="${c}" stroke="currentColor" stroke-width="${o.w||2}">${b}</g><g stroke="transparent" stroke-width="12">${o.t=='image'?'':b.replace(/<text.*?<\/text>/g,'').replace(/stroke-width="5"/g,'')}</g></g>`}).join('');
-const o=sel.length==1&&O[sel[0]];S.innerHTML=gray(paper())+`<g id="art" fill="none" color="#000" stroke="currentColor" stroke-width="2">${art}</g>`+(o&&!['raw','axes','graph','point','label'].includes(o.t)?`<g ${tf(o)}>${o.p.map((p,j)=>C(p,7,`data-h="${j}" fill="#d0006f" opacity=".7"`)).join('')}</g>`:'');
+const art=O.map((o,i)=>{const c=bw?'#000':o.c||'#000',q=o.t=='label'&&mode!='show'?{...o,s:mode=='blank'?'______':String.fromCharCode(65+k++%26)}:o,b=body(q),F=fillOf(o,bw);
+return `<g data-i="${i}" pointer-events="all" ${tf(o)} ${sel.includes(i)?'style="filter:drop-shadow(0 0 3px #d0006f)"':''}><g color="${c}" stroke="currentColor" stroke-width="${o.w||2}" ${F.a}>${F.d}${b}</g><g stroke="transparent" stroke-width="12">${o.t=='image'?'':b.replace(/<text.*?<\/text>/g,'').replace(/stroke-width="5"/g,'')}</g></g>`}).join('');
+const o=sel.length==1&&O[sel[0]];S.innerHTML=gray(paper())+`<g id="art" fill="none" color="#000" stroke="currentColor" stroke-width="2">${art}</g>`+`<g fill="none" stroke="#d0006f" stroke-dasharray="4 4">${guide.join('')}</g>`+(o&&!['raw','axes','graph','region','tangent','point','label'].includes(o.t)?`<g ${tf(o)}>${o.p.map((p,j)=>C(p,7,`data-h="${j}" fill="#d0006f" opacity=".7"`)).join('')}</g>`:'');
 try{localStorage.setItem('dd',JSON.stringify({O,G}))}catch(e){say('Too large to auto-save. Use Save file.')}}
 S.onpointerdown=e=>{S.focus();if(plotting){point(gs(pt(e)));return}const h=e.target.dataset.h,g=e.target.closest('[data-i]');
 if(h!=null)drag={h:+h};else if(g){const i=+g.dataset.i,set=O[i].gid?O.map((o,j)=>o.gid==O[i].gid?j:-1).filter(j=>j>=0):[i];if(e.shiftKey)sel=[...sel.filter(x=>!set.includes(x)),...set];else if(!sel.includes(i))sel=set;drag={}}else{sel=[];render();return}
 save();drag.a=pt(e);drag.o=JSON.parse(JSON.stringify(sel.map(i=>O[i])));S.setPointerCapture(e.pointerId);render()};
 S.onpointermove=e=>{if(!drag)return;const q=pt(e);
-if(drag.h!=null){const o=O[sel[0]],l=local(o,q);o.p[drag.h]=o.t=='cline'?gs(l):[sn(l[0]),sn(l[1])]}else{let dx=q[0]-drag.a[0],dy=q[1]-drag.a[1];const fine=sel.length>1||['label','point'].includes(O[sel[0]].t);dx=fine?Math.round(dx):sn(dx);dy=fine?Math.round(dy):sn(dy);
+if(drag.h!=null){const o=O[sel[0]],l=local(o,q);o.p[drag.h]=o.t=='cline'?gs(l):align([sn(l[0]),sn(l[1])])}else{let dx=q[0]-drag.a[0],dy=q[1]-drag.a[1];const fine=sel.length>1||['label','point'].includes(O[sel[0]].t);dx=fine?Math.round(dx):sn(dx);dy=fine?Math.round(dy):sn(dy);
 sel.forEach((i,n)=>{const o=O[i],s=drag.o[n];o.p=s.p;o.rc=s.rc;mv(o,dx,dy);if(o.t=='point'&&sel.length==1)o.p=[gs(o.p[0])]})}render()};
 const need=()=>sel.length||(say('Select something first.'),0);
 const exact=o=>['line','arrow','double arrow','dashed','cline','polygon'].includes(o.t)||D[o.t]==D.polygon;
@@ -311,6 +312,51 @@ const more_={'Undo':['undo',()=>{if(hist.length){redo.push(JSON.stringify(O));O=
 'Save template':['bookmark_add',()=>{const n=$('tn').value.trim();if(!n||!O.length)return say('Draw something and type a template name.');const t=read();t[n]=sel.length?sel.map(i=>O[i]):O;try{localStorage.setItem('ddt',JSON.stringify(t));list();say('Template saved.')}catch(e){say('Could not save the template.')}}],
 'Insert template':['library_add',()=>{const t=read()[$('tpl').value];if(!t)return say('No template saved yet.');save();const id=Date.now(),start=O.length;O.push(...t.map(o=>({...o,gid:id})));sel=t.map((_,i)=>start+i);render()}]};
 menu();render();
+// shading
+
+const PT={diagonal:'M-2 2l4-4M0 10L10 0M8 12l4-4',cross:'M0 0L10 10M10 0L0 10',horizontal:'M0 5H10',vertical:'M5 0V10',dots:'M5 5h.1'};
+function fillOf(o,bw){if(!o.f||!o.f.k)return{d:'',a:''};const c=bw?'#000':o.f.c,k=o.f.k;if(k=='solid')return{d:'',a:`fill="${bw?'#bbb':c}" fill-opacity=".4"`};const id='p'+k+c.slice(1);
+return{d:`<pattern id="${id}" width="10" height="10" patternUnits="userSpaceOnUse"><path d="${PT[k]}" fill="none" stroke="${c}" stroke-width="${k=='dots'?3:1.2}" stroke-linecap="round"/></pattern>`,a:`fill="url(#${id})"`}}
+const shade=()=>{if(!need())return;save();sel.forEach(i=>O[i].f={k:$('pat').value,c:$('fc').value});render()};
+$('pat').onchange=$('fc').onchange=shade;
+// snap to other points, with alignment guides
+function align(q){guide=[];if(!snap)return q;const r=[...q];for(const k of[0,1])for(let j=0;j<O.length;j++){if(sel.includes(j)||['raw','axes','graph','region','tangent'].includes(O[j].t))continue;const m=O[j].p.find(p=>Math.abs(p[k]-q[k])<7);if(m){r[k]=m[k];guide.push(k?L([0,m[1]],[600,m[1]]):L([m[0],0],[m[0],600]));break}}return r}
+const fn=s=>Function('x','with(Math){return '+s.replace(/\^/g,'**')+'}');
+D.region=(p,o)=>{const f=fn(o.s.f),{x0,y0,X,Y}=view(),q=[];for(let i=0;i<=300;i++){const x=x0+(G.x1-x0)*i/300,y=f(x);if(Number.isFinite(y))q.push([X(x),Y(Math.min(Math.max(y,y0),G.y1))])}if(!q.length)return'';const e=Y(o.s.up?G.y1:y0);return `<path stroke="none" d="M${q[0][0]} ${e}L${q.join('L')}L${q[q.length-1][0]} ${e}Z"/><path fill="none" d="M${q.join('L')}"/>`};
+D.tangent=(p,o)=>{const f=fn(o.s.f),a=o.s.x,m=(f(a+1e-5)-f(a-1e-5))/2e-5,{x0,X,Y}=view(),y=x=>f(a)+m*(x-a),w=(G.x1-x0)/5;return L([X(a-w),Y(y(a-w))],[X(a+w),Y(y(a+w))])+C([X(a),Y(f(a))],4,'fill="currentColor"')+T([X(a)+40,Y(f(a))+18],'slope '+r2(m),13)};
+function region(up){try{const f=$('fx').value;fn(f)(1);needAxes();add('region',[[0,0]],{f,up});O[O.length-1].f={k:$('pat').value||'diagonal',c:$('fc').value};render()}catch(e){say('Check the formula.')}}
+const tools_={'Shade above y':['vertical_align_top',()=>region(1)],'Shade below y':['vertical_align_bottom',()=>region(0)],
+'Shade between points':['format_color_fill',()=>{const q=picked();if(q.length<3)return say('Shift-click three or more points first.');add('polygon',q);O[O.length-1].f={k:$('pat').value||'solid',c:$('fc').value};render()}],
+'Tangent at x':['trending_up',()=>{try{const f=$('fx').value,x=parseFloat($('px').value);if(isNaN(x)||!Number.isFinite(fn(f)(x)))return say('Type the x value in the x box.');needAxes();add('tangent',[[0,0]],{f,x})}catch(e){say('Check the formula.')}}],
+'Trig axes (π)':['waves',()=>{G={x0:-2*Math.PI,x1:2*Math.PI,sx:Math.PI/2,y0:-3,y1:3,sy:1};for(const k in G)$(k).value=+G[k].toFixed(4);needAxes();render()}]};
+for(const n in tools_){const b=document.createElement('button');b.innerHTML=btn(tools_[n][0],n);b.onclick=tools_[n][1];$('geo').append(b)}
+function piText(v,t){const s=G.sx/Math.PI*4;if(Math.abs(s-Math.round(s))>.01)return t;const q=Math.round(v/Math.PI*4),g=(a,b)=>b?g(b,a%b):a,d=g(Math.abs(q),4),n=q/d,m=4/d;return(n==1?'':n==-1?'−':n)+'π'+(m>1?'/'+m:'')}
+// more figures
+const wave=p=>frame(...p,l=>P(Array.from({length:121},(_,i)=>[l*i/120,-25*Math.sin(i/120*4*Math.PI)]))+L([0,0],[l,0],dash));
+D['transverse wave']=wave;
+D['longitudinal wave']=p=>frame(...p,l=>Array.from({length:45},(_,i)=>{const x=l*(i/44+.035*Math.sin(i/44*6*Math.PI));return L([x,-25],[x,25])}).join(''));
+D['vector components']=p=>{const[a,b]=p,c=[b[0],a[1]];return D.arrow(p)+L(a,c,dash)+L(c,b,dash)+head(a,c)+head(c,b)+T([(a[0]+c[0])/2,a[1]+18],'F cos θ',14)+T([b[0]+32,(a[1]+b[1])/2],'F sin θ',14)};
+D.wire=D.line;
+D['curly arrow']=p=>`<path d="M${p[0]}Q${p[2]} ${p[1]}"/>`+head(p[2],p[1]);
+D['half curly arrow']=p=>{const[a,b,c]=p,g=Math.atan2(b[1]-c[1],b[0]-c[0])+.5;return `<path d="M${a}Q${c} ${b}"/>`+L(b,[b[0]-11*Math.cos(g),b[1]-11*Math.sin(g)])};
+D['lone pair']=p=>C(add2(p[0],-6,0),3,'fill="currentColor"')+C(add2(p[0],6,0),3,'fill="currentColor"');
+D['single electron']=p=>C(p[0],3,'fill="currentColor"');
+const one=[[300,300]],three=[[230,320],[370,320],[300,220]];
+Object.assign(cats['Physics and circuits'],{wire:two,'transverse wave':[[120,300],[480,300]],'longitudinal wave':[[120,300],[480,300]],'vector components':[[200,400],[380,260]]});
+Object.assign(cats['Organic chemistry'],{'curly arrow':three,'half curly arrow':three,'lone pair':one,'single electron':one});
+const more2={
+'Conics and tools':{ellipse:'<ellipse cx="50" cy="50" rx="50" ry="30"/>'+O_(10,50,1)+O_(90,50,1),parabola:P_('M5 5Q50 165 95 5M50 0V100'),hyperbola:P_('M5 5Q75 50 5 95M95 5Q25 50 95 95M0 50H100'),
+protractor:P_('M0 75A50 50 0 0 1 100 75ZM45 75H55M50 70V80')+Array.from({length:19},(_,i)=>{const a=i*Math.PI/18,c=Math.cos(a),s=Math.sin(a);return L([50+50*c,75-50*s],[50+45*c,75-45*s],'vector-effect="non-scaling-stroke"')+(i%3?'':T([50+38*c,76-38*s],String(i*10),4))}).join(''),
+compass:P_('M50 5V15M47 20L25 90M53 20L75 82L72 95L70 84M35 58H65')+O_(50,20,5)},
+Orbitals:{'s orbital':O_(50,50,30)+P_('M0 50H100M50 0V100'),'p orbital':P_('M50 50C15 20 25 0 50 0S85 20 50 50C15 80 25 100 50 100S85 80 50 50M0 50H100'),'d orbital':P_('M50 50C20 40 5 20 20 10S45 25 50 50C55 25 65 0 80 10S80 40 50 50C80 60 95 80 80 90S55 75 50 50C45 75 35 100 20 90S20 60 50 50')},
+'Biology 2':{flower:P_('M50 55V100M42 55Q50 68 58 55ZM47 55V25M44 25H53M40 55L32 25M60 55L68 25M42 55C5 45 5 10 25 8C35 25 40 40 42 55M58 55C95 45 95 10 75 8C65 25 60 40 58 55')+O_(32,22,3)+O_(68,22,3),
+'human eye':O_(50,50,40)+P_('M18 26C0 35 0 65 18 74M18 30V42M18 58V70M88 55L100 62M86 64L98 72')+'<ellipse cx="25" cy="50" rx="7" ry="15"/>',
+'human ear':P_('M30 10C0 10 5 70 30 85C45 95 40 60 30 55C18 45 20 25 35 28M35 45H62M35 55H62M62 35V65M62 40L70 48L78 45M78 45C85 25 95 40 85 45C95 50 88 60 80 55M85 60C100 65 90 85 82 72M70 62L85 95'),
+kidney:P_('M55 5C95 5 95 95 55 95C30 95 35 65 50 62C58 55 58 45 50 38C35 35 30 5 55 5M52 44H5M52 50H5M52 56C35 58 30 75 30 100'),
+DNA:P_('M30 0C30 17 70 17 70 33S30 50 30 67S70 83 70 100M70 0C70 17 30 17 30 33S70 50 70 67S30 83 30 100M34 10H66M34 24H66M34 42H66M34 58H66M34 76H66M34 90H66')},
+Flowchart:{'process box':P_('M0 25H100V75H0Z'),decision:P_('M50 10L100 50L50 90L0 50Z'),'start or end':'<rect x="0" y="30" width="100" height="40" rx="20"/>'}};
+for(const c in more2){cats[c]={};for(const n in more2[c]){D[n]=art(more2[c][n]);cats[c][n]=[[200,200],[400,400]]}}
+cats['Functional groups']={};for(const g of['OH','COOH','CHO','NH_2','CH_3','NO_2','C=O','O^−']){D[g]=p=>T(p[0],g,20);cats['Functional groups'][g]=one}
 for(const n in more_){const b=document.createElement('button');b.innerHTML=btn(...[more_[n][0],n]);b.onclick=more_[n][1];$('acts').append(b)}
 $('lm').onchange=$('bw').onchange=render;$('zoom').onchange=()=>{S.style.maxWidth='none';S.style.width=$('zoom').value+'%'};
 function load(t){const d=JSON.parse(t);if(!Array.isArray(d.O))throw 0;save();O=d.O;G=d.G||G;sel=[];for(const k in G)$(k).value=G[k];render()}
