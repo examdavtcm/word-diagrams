@@ -1,0 +1,136 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Diagram Desk</title>
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+<style>
+body{margin:0;padding:8px;font:13px Segoe UI,sans-serif;background:#eef3f1;color:#14332c}
+div.r{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px;align-items:center}
+button,select,input{font:inherit;padding:4px 7px;border:1px solid #9db8b0;border-radius:3px;background:#fff;color:inherit}
+button:hover{background:#dcebe6}#ins{background:#14594a;color:#fff}
+svg{width:100%;max-width:700px;background:#fff;border:1px solid #9db8b0;touch-action:none;display:block}
+:focus-visible{outline:2px solid #d0006f}
+</style></head><body>
+<div class="r"><select id="cat"></select></div><div class="r" id="tools"></div>
+<div class="r"><input id="txt" size="14" placeholder="Label, e.g. H_2O"><button id="lab">Add label</button>
+<input id="fx" size="14" value="abs(x-2)+1"><button id="plot">Plot y =</button></div>
+<div class="r"><label>x from <input id="x0" type="number" step="any" value="-6" style="width:56px"></label><label>to <input id="x1" type="number" step="any" value="6" style="width:56px"></label><label>step <input id="sx" type="number" step="any" value="1" style="width:56px"></label><label>y from <input id="y0" type="number" step="any" value="-6" style="width:56px"></label><label>to <input id="y1" type="number" step="any" value="6" style="width:56px"></label><label>step <input id="sy" type="number" step="any" value="1" style="width:56px"></label><button id="scale">Apply scale</button></div>
+<div class="r" id="acts"></div>
+<svg id="s" viewBox="0 0 600 600" tabindex="0"></svg>
+<div class="r" style="margin-top:6px"><button id="ins">Insert into Word</button><button id="png">Download PNG</button><label>Add picture <input type="file" id="pic" accept="image/*"></label></div>
+<div id="msg" role="status">Choose a shape, then drag it or its pink handles. Shift-click selects two lines.</div>
+<script>
+const $=i=>document.getElementById(i),S=$('s');let O=[],sel=[],hist=[],drag=null,grid=true,snap=true;
+const say=t=>$('msg').textContent=t, save=()=>{hist.push(JSON.stringify(O));if(hist.length>60)hist.shift()};
+const L=(a,b,x='')=>`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" ${x}/>`,
+P=(q,c)=>`<path d="M${q.map(p=>p.join(' ')).join('L')}${c?'Z':''}"/>`,
+C=(c,r,x='')=>`<circle cx="${c[0]}" cy="${c[1]}" r="${r}" ${x}/>`,
+E=(x,y,a,b)=>`<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}"/>`,
+dist=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]),dash='stroke-dasharray="6 5"';
+const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const T=(p,t,z=18)=>`<text x="${p[0]}" y="${p[1]}" font-size="${z}" font-family="Arial" text-anchor="middle" fill="#000" stroke="none">${esc(t).replace(/([_^])(\{[^}]*\}|.)/g,(m,k,v)=>`<tspan baseline-shift="${k=='_'?'sub':'super'}" font-size="${z*.7}">${v.replace(/[{}]/g,'')}</tspan>`)}</text>`;
+function head(a,b,s=11){const g=Math.atan2(b[1]-a[1],b[0]-a[0]),q=d=>[b[0]-s*Math.cos(g+d),b[1]-s*Math.sin(g+d)];return P([q(.45),b,q(-.45)])}
+// draw between two points: u = distance along, v = offset sideways
+function frame(a,b,body){const l=dist(a,b),g=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;return `<g transform="translate(${a}) rotate(${g})">${body(l,l/2)}</g>`}
+const sym=(w,f)=>(p)=>frame(p[0],p[1],(l,m)=>L([0,0],[m-w,0])+L([m+w,0],[l,0])+f(m));
+const meter=t=>(p)=>{const m=[(p[0][0]+p[1][0])/2,(p[0][1]+p[1][1])/2];return sym(18,x=>C([x,0],18))(p)+T([m[0],m[1]+6],t)};
+const D={
+line:p=>L(p[0],p[1]),
+'double arrow':p=>L(p[0],p[1])+head(p[0],p[1])+head(p[1],p[0]),
+arrow:p=>L(p[0],p[1])+head(p[0],p[1]),
+dashed:p=>L(p[0],p[1],dash),
+'parallel lines':p=>{const[a,b,c]=p,d=[c[0]+b[0]-a[0],c[1]+b[1]-a[1]];return [[a,b],[c,d]].map(([u,v])=>L(u,v)+head(u,[(u[0]+v[0])/2,(u[1]+v[1])/2])).join('')},
+polygon:p=>P(p,1),
+circle:p=>C(p[0],dist(...p))+C(p[0],3,'fill="#000"')+T([p[0][0]-10,p[0][1]+18],'O'),
+'right angle':p=>{const[a,o,b]=p,u=q=>{const d=dist(o,q)||1;return[(q[0]-o[0])/d*16,(q[1]-o[1])/d*16]},i=u(a),j=u(b);return L(o,a)+L(o,b)+P([[o[0]+i[0],o[1]+i[1]],[o[0]+i[0]+j[0],o[1]+i[1]+j[1]],[o[0]+j[0],o[1]+j[1]]])},
+cuboid:p=>{const[a,b,c]=p,w=b[0]-a[0],h=b[1]-a[1],dx=c[0]-b[0],dy=c[1]-a[1],m=(x,y,k)=>[a[0]+x*w+k*dx,a[1]+y*h+k*dy];return P([m(0,0,0),m(1,0,0),m(1,1,0),m(0,1,0)],1)+P([m(0,0,0),m(0,0,1),m(1,0,1),m(1,1,1),m(1,1,0)])+L(m(1,0,0),m(1,0,1))+[[m(0,1,1),m(0,0,1)],[m(0,1,1),m(1,1,1)],[m(0,1,1),m(0,1,0)]].map(q=>L(...q,dash)).join('')},
+cylinder:p=>solid(p,0), cone:p=>solid(p,1),
+sphere:p=>{const r=dist(...p),[x,y]=p[0];return C(p[0],r)+`<path d="M${x-r} ${y}a${r} ${r*.3} 0 0 0 ${2*r} 0"/><path ${dash} d="M${x-r} ${y}a${r} ${r*.3} 0 0 1 ${2*r} 0"/>`},
+resistor:sym(30,m=>P([-30,-25,-15,-5,5,15,25,30].map((x,i)=>[m+x,i==0||i==7?0:i%2?-10:10]))),
+cell:sym(5,m=>L([m-5,-18],[m-5,18])+L([m+5,-9],[m+5,9],'stroke-width="5"')),
+battery:sym(17,m=>[-17,3].map(x=>L([m+x,-18],[m+x,18])+L([m+x+10,-9],[m+x+10,9],'stroke-width="5"')).join('')+L([m-7,0],[m+3,0],dash)),
+capacitor:sym(6,m=>L([m-6,-16],[m-6,16])+L([m+6,-16],[m+6,16])),
+bulb:sym(16,m=>C([m,0],16)+L([m-11,-11],[m+11,11])+L([m-11,11],[m+11,-11])),
+switch:sym(20,m=>C([m-20,0],3)+C([m+20,0],3)+L([m-17,-2],[m+15,-18])),
+ammeter:meter('A'), voltmeter:meter('V'),
+spring:p=>frame(...p,l=>P([[0,0],...Array.from({length:15},(_,i)=>[l*(i+1.5)/18,i%2?12:-12]),[l,0]])),
+'single bond':p=>L(...p),
+'double bond':p=>frame(...p,l=>L([0,-4],[l,-4])+L([0,4],[l,4])),
+'triple bond':p=>frame(...p,l=>[-6,0,6].map(v=>L([0,v],[l,v])).join('')),
+'wedge bond':p=>frame(...p,l=>`<path fill="#000" d="M0 0L${l} -7V7Z"/>`),
+'hash bond':p=>frame(...p,l=>[1,2,3,4,5,6,7].map(i=>L([l*i/7,-i],[l*i/7,i])).join('')),
+benzene:p=>ring(p,6)+C(p[0],dist(...p)*.55),
+hexagon:p=>ring(p,6), pentagon:p=>ring(p,5),
+equilibrium:p=>frame(...p,l=>L([0,-4],[l,-4])+P([[l-11,-10],[l,-4]])+L([0,4],[l,4])+P([[11,10],[0,4]])),
+'animal cell':p=>{const[x,y]=p[0],r=dist(...p);return E(x,y,r,r*.7)+E(x-r*.2,y,r*.22,r*.2)+C([x-r*.2,y],r*.06,'fill="#000"')+E(x+r*.45,y-r*.25,r*.2,r*.1)+E(x+r*.35,y+r*.3,r*.2,r*.1)},
+'plant cell':p=>{const[a,b]=p,x=Math.min(a[0],b[0]),y=Math.min(a[1],b[1]),w=Math.abs(b[0]-a[0]),h=Math.abs(b[1]-a[1]),R=(i)=>`<rect x="${x+i}" y="${y+i}" width="${Math.max(w-2*i,0)}" height="${Math.max(h-2*i,0)}" rx="12"/>`;return R(0)+R(7)+E(x+w*.6,y+h*.5,w*.25,h*.3)+C([x+w*.22,y+h*.3],Math.min(w,h)*.11)+E(x+w*.22,y+h*.72,w*.11,h*.07)},
+label:(p,o)=>T(p[0],o.s),
+image:(p,o)=>`<image href="${o.s}" x="${Math.min(p[0][0],p[1][0])}" y="${Math.min(p[0][1],p[1][1])}" width="${Math.abs(p[1][0]-p[0][0])}" height="${Math.abs(p[1][1]-p[0][1])}"/>`,
+axes:(p,o)=>`<g transform="translate(${p[0]})">${axes(o.k)}</g>`,
+graph:(p,o)=>`<g transform="translate(${p[0]})">${curve(o.s)}</g>`,
+raw:(p,o)=>o.s
+};
+function ring(p,n){const[c,v]=p,r=dist(c,v),g=Math.atan2(v[1]-c[1],v[0]-c[0]);return P(Array.from({length:n},(_,i)=>[c[0]+r*Math.cos(g+i*2*Math.PI/n),c[1]+r*Math.sin(g+i*2*Math.PI/n)]),1)}
+function solid(p,cone){const[t,b]=p,x=t[0],r=Math.abs(b[0]-x),y=b[1],q=r*.3;return (cone?P([[x-r,y],t,[x+r,y]]):E(x,t[1],r,q)+L([x-r,t[1]],[x-r,y])+L([x+r,t[1]],[x+r,y]))+`<path d="M${x-r} ${y}a${r} ${q} 0 0 0 ${2*r} 0"/><path ${dash} d="M${x-r} ${y}a${r} ${q} 0 0 1 ${2*r} 0"/>`}
+// graph scale
+let G={x0:-6,x1:6,sx:1,y0:-6,y1:6,sy:1};
+function view(four){const two=four===undefined?O.some(o=>o.t=='axes'&&!o.k):!four,x0=two?Math.max(G.x0,0):G.x0,y0=two?Math.max(G.y0,0):G.y0;
+return{x0,y0,X:x=>40+(x-x0)*520/(G.x1-x0),Y:y=>560-(y-y0)*520/(G.y1-y0)}}
+function axes(four){const{x0,y0,X,Y}=view(four),cl=(v,a,b)=>Math.min(Math.max(v,a),b),ox=X(cl(0,x0,G.x1)),oy=Y(cl(0,y0,G.y1));
+let s=L([40,oy],[575,oy])+L([ox,560],[ox,25])+head([ox,oy],[575,oy])+head([ox,oy],[ox,25]);if(ox>45)s+=head([ox,oy],[25,oy])+L([25,oy],[40,oy]);if(oy<555)s+=head([ox,oy],[ox,575])+L([ox,560],[ox,575]);
+const ticks=(a,b,k,f)=>{for(let n=Math.ceil(a/k);n*k<=b+1e-9;n++)if(n)f(n*k,+(n*k).toFixed(6)+'')};
+ticks(x0,G.x1,G.sx,(v,t)=>s+=L([X(v),oy-4],[X(v),oy+4])+T([X(v),oy+18],t,12));
+ticks(y0,G.y1,G.sy,(v,t)=>s+=L([ox-4,Y(v)],[ox+4,Y(v)])+T([ox-18,Y(v)+4],t,12));
+return s+T([585,oy-8],'x')+T([ox+14,28],'y')+T([ox-12,oy+18],'O',14)}
+function curve(src){const f=Function('x','with(Math){return '+src.replace(/\^/g,'**')+'}'),{x0,y0,X,Y}=view();let d='',on=false;
+for(let i=0;i<=1500;i++){const x=x0+(G.x1-x0)*i/1500,y=f(x);if(Number.isFinite(y)&&y>=y0&&y<=G.y1){d+=(on?'L':'M')+X(x)+' '+Y(y);on=true}else on=false}return `<path d="${d}"/>`}
+const two=[[200,300],[400,300]],rad=[[300,300],[390,300]];
+const cats={
+Graphs:{'2 axes':0,'4 axes':0},
+'Lines and shapes':{line:two,arrow:two,'double arrow':two,dashed:two,'parallel lines':[[150,250],[450,250],[150,350]],'right angle':[[300,180],[300,350],[470,350]],circle:rad,
+'scalene triangle':[[180,400],[460,400],[240,180]],'equilateral triangle':[[200,400],[400,400],[300,227]],'isosceles triangle':[[220,420],[380,420],[300,180]],'right triangle':[[180,400],[420,400],[180,220]],parallelogram:[[180,380],[400,380],[460,240],[240,240]],rectangle:[[180,220],[420,220],[420,380],[180,380]]},
+'3D solids':{cuboid:[[180,260],[360,420],[430,200]],cylinder:[[300,180],[380,400]],cone:[[300,160],[390,420]],sphere:rad},
+'Physics and circuits':{line:two,arrow:two,spring:two,resistor:two,cell:two,battery:two,capacitor:two,bulb:two,switch:two,ammeter:two,voltmeter:two,'inclined plane':[[120,420],[460,420],[460,240]]},
+'Organic chemistry':{'single bond':[[270,300],[330,265]],'double bond':[[270,300],[330,265]],'triple bond':two,'wedge bond':[[270,300],[330,265]],'hash bond':[[270,300],[330,265]],benzene:[[300,300],[300,240]],hexagon:[[300,300],[300,240]],pentagon:[[300,300],[300,240]],arrow:two,equilibrium:two},
+Biology:{'animal cell':[[300,300],[480,300]],'plant cell':[[160,180],[440,420]]}};
+function add(t,p,s,k){save();O.push({t,p:JSON.parse(JSON.stringify(p)),s,k});sel=[O.length-1];render()}
+function menu(){$('tools').innerHTML='';for(const n in cats[$('cat').value]){const b=document.createElement('button');b.textContent=n;b.onclick=()=>{const q=cats[$('cat').value][n];if(!q)add('axes',[[0,0]],null,n=='4 axes');else add(D[n]?n:'polygon',q)};$('tools').append(b)}}
+function body(o){return o.t=='raw'?`<g transform="translate(${o.p[0]})">${o.s}</g>`:D[o.t](o.p,o)}
+function render(){let g='';if(grid)for(let i=0;i<=600;i+=20)g+=L([i,0],[i,600],'stroke="#dfeee6"')+L([0,i],[600,i],'stroke="#dfeee6"');
+S.innerHTML=g+`<g id="art" fill="none" stroke="#000" stroke-width="2">${O.map((o,i)=>`<g data-i="${i}" pointer-events="all" ${sel.includes(i)?'style="filter:drop-shadow(0 0 3px #d0006f)"':''}>${body(o)}<g stroke="transparent" stroke-width="12">${o.t=="image"?"":body(o).replace(/<text.*?<\/text>/g,"").replace(/stroke-width="5"/g,"")}</g></g>`).join('')}</g>`+
+(sel.length==1&&!['raw','axes','graph'].includes(O[sel[0]].t)&&O[sel[0]].t!='label'?O[sel[0]].p.map((p,j)=>C(p,7,`data-h="${j}" fill="#d0006f" opacity=".7"`)).join(''):'')}
+const pt=e=>{const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(S.getScreenCTM().inverse());return[q.x,q.y]},sn=v=>snap?Math.round(v/10)*10:Math.round(v);
+S.onpointerdown=e=>{S.focus();const h=e.target.dataset.h,g=e.target.closest('[data-i]');
+if(h!=null)drag={h:+h};else if(g){const i=+g.dataset.i;if(e.shiftKey)sel=[...sel.filter(x=>x!=i),i].slice(-2);else sel=[i];drag={}}else{sel=[];render();return}
+save();drag.a=pt(e);drag.p=JSON.parse(JSON.stringify(O[sel[sel.length-1]].p));S.setPointerCapture(e.pointerId);render()};
+S.onpointermove=e=>{if(!drag)return;const q=pt(e),o=O[sel[sel.length-1]],dx=q[0]-drag.a[0],dy=q[1]-drag.a[1];
+if(drag.h!=null)o.p[drag.h]=[sn(q[0]),sn(q[1])];else{const fine=o.t=='label';o.p=drag.p.map(p=>[p[0]+(fine?Math.round(dx):sn(dx)),p[1]+(fine?Math.round(dy):sn(dy))])}render()};
+S.onpointerup=S.onpointercancel=()=>drag=null;
+function del(){save();O=O.filter((_,i)=>!sel.includes(i));sel=[];render()}
+S.onkeydown=e=>{const m={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(m&&sel.length){e.preventDefault();save();const k=e.shiftKey?10:1;sel.forEach(i=>O[i].p=O[i].p.map(p=>[p[0]+m[0]*k,p[1]+m[1]*k]));render()}if(e.key=='Delete'||e.key=='Backspace'){e.preventDefault();del()}};
+const lines=()=>sel.map(i=>O[i]).filter(o=>['line','arrow','double arrow','dashed'].includes(o.t)).map(o=>o.p);
+const unit=(a,b)=>{const d=dist(a,b)||1;return[(b[0]-a[0])/d,(b[1]-a[1])/d]},go=(p,u,k)=>[p[0]+u[0]*k,p[1]+u[1]*k];
+function cross(){const l=lines();if(l.length<2)return say('Shift-click two lines first.');const[[a,b],[c,d]]=l,r=[b[0]-a[0],b[1]-a[1]],s=[d[0]-c[0],d[1]-c[1]],n=r[0]*s[1]-r[1]*s[0];if(Math.abs(n)<1e-6)return say('Those lines are parallel.');
+const o=go(a,r,((c[0]-a[0])*s[1]-(c[1]-a[1])*s[0])/n),far=(x,y)=>unit(o,dist(o,x)>dist(o,y)?x:y);return{o,u:far(a,b),v:far(c,d)}}
+const acts={
+'Angle between':()=>{const x=cross();if(!x)return;const{o,u,v}=x,deg=Math.acos(Math.max(-1,Math.min(1,u[0]*v[0]+u[1]*v[1])))*180/Math.PI,a=go(o,u,32),b=go(o,v,32),m=unit(o,go(a,[b[0]-o[0],b[1]-o[1]],1));
+add('raw',[[0,0]],`<path d="M${a}A32 32 0 0 ${u[0]*v[1]-u[1]*v[0]>0?1:0} ${b}"/>`);add('label',[go(o,m,55)],Math.round(deg*10)/10+'°')},
+'Angle bisector':()=>{const x=cross();if(x)add('dashed',[x.o,go(x.o,unit([0,0],[x.u[0]+x.v[0],x.u[1]+x.v[1]]),160)])},
+'Perpendicular bisector':()=>{const l=lines()[0];if(!l)return say('Select a line first.');const[a,b]=l,m=[(a[0]+b[0])/2,(a[1]+b[1])/2],u=unit(a,b),n=[u[1],-u[0]];add('right angle',[go(m,n,100),m,b]);add('dashed',[go(m,n,100),go(m,n,-100)])},
+Undo:()=>{if(hist.length){O=JSON.parse(hist.pop());sel=[];render()}},Delete:del,
+'Grid on/off':()=>{grid=!grid;render()},'Snap on/off':()=>{snap=!snap;say('Snap is '+(snap?'on':'off'))},Clear:()=>{save();O=[];sel=[];render()}};
+for(const n in acts){const b=document.createElement('button');b.textContent=n;b.onclick=acts[n];$('acts').append(b)}
+for(const n in cats)$('cat').add(new Option(n));$('cat').onchange=menu;
+cats['Physics and circuits']['inclined plane']&&(D['inclined plane']=D.polygon);
+$('lab').onclick=()=>{if($('txt').value)add('label',[[300,100]],$('txt').value)};
+$('plot').onclick=()=>{try{const v=$('fx').value;if(!curve(v).includes('M'))return say('Nothing to plot in this range. Change the scale.');add('graph',[[0,0]],v)}catch(e){say('Check the formula. Use * to multiply, e.g. 2*x+1.')}};
+$('scale').onclick=()=>{const n={};for(const k in G)n[k]=parseFloat($(k).value);
+if(!(n.x1>n.x0&&n.y1>n.y0&&n.sx>0&&n.sy>0&&n.x1>0&&n.y1>0))return say('Each "to" must be above 0 and above "from", and each step above 0.');
+if((n.x1-n.x0)/n.sx>40||(n.y1-n.y0)/n.sy>40)return say('Too many numbers to read. Use a bigger step.');G=n;render();say('Scale applied.')};
+$('pic').onchange=e=>{const r=new FileReader();r.onload=()=>add('image',[[100,100],[500,500]],r.result);if(e.target.files[0])r.readAsDataURL(e.target.files[0])};
+function png(done){if(!O.length)return say('Draw something first.');const b=$('art').getBBox(),x=b.x-20,y=b.y-20,w=b.width+40,h=b.height+40;
+const c=$('art').cloneNode(true);c.querySelectorAll('[style]').forEach(n=>n.removeAttribute('style'));
+const src=`<svg xmlns="http://www.w3.org/2000/svg" width="${w*3}" height="${h*3}" viewBox="${x} ${y} ${w} ${h}">${new XMLSerializer().serializeToString(c)}</svg>`,im=new Image();
+im.onload=()=>{const k=document.createElement('canvas');k.width=w*3;k.height=h*3;const g=k.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,k.width,k.height);g.drawImage(im,0,0);done(k.toDataURL(),w)};im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(src)}
+$('ins').onclick=()=>png((u,w)=>{if(!window.Office||!Office.context||!Office.context.document)return say('Open this inside Word to insert, or use Download PNG.');
+Office.context.document.setSelectedDataAsync(u.split(',')[1],{coercionType:Office.CoercionType.Image,imageWidth:Math.min(w*.7,450)},r=>say(r.status=='succeeded'?'Inserted into your document.':'Could not insert: '+r.error.message))});
+$('png').onclick=()=>png(u=>{const a=document.createElement('a');a.href=u;a.download='diagram.png';a.click()});
+if(window.Office)Office.onReady();menu();render();
+</script></body></html>
