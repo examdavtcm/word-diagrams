@@ -308,9 +308,9 @@ function local(o,q){if(!o.rc)return q;const a=-(o.r||0)*Math.PI/180,x=q[0]-o.rc[
 function render(){const bw=$('bw').checked,mode=$('lm').value;let k=0;const gray=t=>bw?t.replace(/#[0-9a-f]{6}/g,'#b8b8b8'):t;
 const art=O.map((o,i)=>{const c=bw?'#000':o.c||'#000',q=o.t=='label'&&mode!='show'?{...o,s:mode=='blank'?'______':String.fromCharCode(65+k++%26)}:o,b=body(q),F=fillOf(o,bw);
 return `<g data-i="${i}" pointer-events="all" ${tf(o)}><g color="${c}" stroke="currentColor" stroke-width="${o.w||2}" ${F.a}>${F.d}${b}</g><g stroke="transparent" stroke-width="12">${o.t=='image'?'':b.replace(/<text.*?<\/text>/g,'').replace(/stroke-width="5"/g,'')}</g></g>`}).join('');
-const o=sel.length==1&&O[sel[0]];S.innerHTML=gray(cachedPaper())+`<g id="art" fill="none" color="#000" stroke="currentColor" stroke-width="2">${art}</g>`+`<g fill="none" stroke="#d0006f" stroke-dasharray="4 4">${guide.join('')}</g>`+(o&&!['raw','axes','graph','region','tangent','point','label'].includes(o.t)?`<g ${tf(o)}>${o.p.map((p,j)=>C(p,7,`data-h="${j}" fill="#d0006f" opacity=".7"`)).join('')}</g>`:'');
+const o=sel.length==1&&O[sel[0]];S.innerHTML=gray(cachedPaper())+`<g id="art" fill="none" color="#000" stroke="currentColor" stroke-width="2">${art}</g>`+`<g fill="none" stroke="#d0006f" stroke-dasharray="4 4">${guide.join('')}</g>`+(o&&!['raw','axes','graph','region','tangent','point','label','pen'].includes(o.t)?`<g ${tf(o)}>${o.p.map((p,j)=>C(p,7,`data-h="${j}" fill="#d0006f" opacity=".7"`)).join('')}</g>`:'');
 marks();autosave()}
-S.onpointerdown=e=>{S.focus();if(plotting){point(gs(pt(e)));return}const h=e.target.dataset.h,g=e.target.closest('[data-i]');
+S.onpointerdown=e=>{S.focus({preventScroll:true});if(plotting){point(gs(pt(e)));return}const h=e.target.dataset.h,g=e.target.closest('[data-i]');
 if(h!=null)drag={h:+h};else if(g){const i=+g.dataset.i,set=O[i].gid?O.map((o,j)=>o.gid==O[i].gid?j:-1).filter(j=>j>=0):[i];if(e.shiftKey)sel=[...sel.filter(x=>!set.includes(x)),...set];else if(!sel.includes(i))sel=set;drag={}}else{sel=[];render();return}
 save();drag.a=pt(e);drag.o=JSON.parse(JSON.stringify(sel.map(i=>O[i])));S.setPointerCapture(e.pointerId);render()};
 S.onpointermove=e=>{if(!drag)return;const q=pt(e);
@@ -337,6 +337,29 @@ const autosave=()=>{clearTimeout(saveId);saveId=setTimeout(()=>{try{localStorage
 function cachedPaper(){const key=JSON.stringify([$('bg').value,G,O.filter(o=>o.t=='axes').map(o=>!!o.k)]);if(cache.key!==key)cache={key,s:paper()};return cache.s}
 function marks(){for(const i of sel){const g=S.querySelector(`[data-i="${i}"]`);if(!g)continue;const b=g.getBBox();S.insertAdjacentHTML('beforeend',`<g pointer-events="none" ${tf(O[i])}><rect x="${b.x-4}" y="${b.y-4}" width="${b.width+8}" height="${b.height+8}" fill="none" stroke="#d0006f" stroke-dasharray="5 4"/></g>`)}
 S.querySelectorAll('[data-h]').forEach(h=>h.parentElement.parentElement.append(h.parentElement))}
+
+// whiteboard drawing: pick a tool, then drag on the canvas
+var tool_=null,stroke=null;
+D.pen=p=>P(p.length>1?p:[p[0],[p[0][0]+.1,p[0][1]]]);
+function arm(t){tool_=t;stroke=null;document.querySelectorAll('.armed').forEach(b=>b.classList.remove('on','armed'));if(!t)return;t.btn.classList.add('on','armed');$('selbtn').classList.remove('on');S.style.cursor='crosshair'}
+function choose(btn_,kind,make){if(tool_&&tool_.btn==btn_){setPlot(false);return}setPlot(false);sel=[];arm({btn:btn_,kind,make});render();
+say(kind=='erase'?'Drag over anything to erase it.':kind=='pen'?'Drag to draw freehand.':'Press and drag on the canvas to draw. Click once for standard size. Press the button again to stop.')}
+$('tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if($('cat').value=='Graphs'){setPlot(false);return}e.stopPropagation();choose(b,'shape',b.onclick)},true);
+function fit(q,a,b,even){if(q.length==1)return[b];if(q.length==2)return[a,b];const xs=q.map(p=>p[0]),ys=q.map(p=>p[1]),x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x||1,h=Math.max(...ys)-y||1;
+let sx=(b[0]-a[0])/w,sy=(b[1]-a[1])/h;if(even){const s=Math.min(Math.abs(sx),Math.abs(sy));sx=s*Math.sign(sx);sy=s*Math.sign(sy)}return q.map(p=>[a[0]+(p[0]-x)*sx,a[1]+(p[1]-y)*sy])}
+const snapped=q=>align([sn(q[0]),sn(q[1])]);
+function erase(e){const g=document.elementFromPoint(e.clientX,e.clientY)?.closest('#art [data-i]');if(!g)return;if(!stroke.saved){save();stroke.saved=1}O.splice(+g.dataset.i,1);sel=[];render()}
+function boardTools(){const bar=document.querySelector('.bar');for(const[icon,name,kind]of[['edit','Pen','pen'],['ink_eraser','Eraser','erase']]){const b=document.createElement('button');b.innerHTML=btn(icon,name);b.onclick=()=>choose(b,kind);$('selbtn').after(b)}
+const box_=S.parentElement,on=(type,f)=>box_.addEventListener(type,e=>{if(!tool_)return;e.stopPropagation();f(e)},true);
+on('pointerdown',e=>{S.focus({preventScroll:true});S.setPointerCapture(e.pointerId);const k=tool_.kind;stroke={a:pt(e)};
+if(k=='erase'){erase(e);return}
+if(k=='pen'){add('pen',[stroke.a]);stroke.o=O[O.length-1];return}
+const n=O.length;tool_.make();if(O.length==n){stroke=null;return}sel=[O.length-1];stroke.o=O[O.length-1];stroke.q=stroke.o.p;stroke.a=snapped(stroke.a);sel=[O.length-1];
+const c=stroke.q[0];stroke.o.p=stroke.q.map(p=>[p[0]-c[0]+stroke.a[0],p[1]-c[1]+stroke.a[1]]);stroke.def=stroke.o.p;render()});
+on('pointermove',e=>{if(!stroke)return;const k=tool_.kind;if(k=='erase')return erase(e);const q=pt(e),o=stroke.o;
+if(k=='pen')o.p.push(q);else o.p=dist(q,stroke.a)<12?stroke.def:fit(stroke.q,stroke.a,snapped(q),o.t=='polygon'&&tool_.btn.textContent.startsWith('equilateral'));schedule()});
+const end=()=>{if(!stroke)return;stroke=null;guide=[];sel=[];render()};on('pointerup',end);on('pointercancel',end);
+$('cat').addEventListener('change',()=>setPlot(false))}
 menu();render();
 // shading
 
@@ -346,7 +369,7 @@ return{d:`<pattern id="${id}" width="10" height="10" patternUnits="userSpaceOnUs
 const shade=()=>{if(!need())return;save();sel.forEach(i=>O[i].f={k:$('pat').value,c:$('fc').value});render()};
 $('pat').onchange=$('fc').onchange=shade;
 // snap to other points, with alignment guides
-function align(q){guide=[];if(!snap)return q;const r=[...q];for(const k of[0,1])for(let j=0;j<O.length;j++){if(sel.includes(j)||['raw','axes','graph','region','tangent'].includes(O[j].t))continue;const m=O[j].p.find(p=>Math.abs(p[k]-q[k])<7);if(m){r[k]=m[k];guide.push(k?L([0,m[1]],[600,m[1]]):L([m[0],0],[m[0],600]));break}}return r}
+function align(q){guide=[];if(!snap)return q;const r=[...q];for(const k of[0,1])for(let j=0;j<O.length;j++){if(sel.includes(j)||['raw','axes','graph','region','tangent','pen'].includes(O[j].t))continue;const m=O[j].p.find(p=>Math.abs(p[k]-q[k])<7);if(m){r[k]=m[k];guide.push(k?L([0,m[1]],[600,m[1]]):L([m[0],0],[m[0],600]));break}}return r}
 const fn=s=>Function('x','with(Math){return '+s.replace(/\^/g,'**')+'}');
 D.region=(p,o)=>{const f=fn(o.s.f),{x0,y0,X,Y}=view(),q=[];for(let i=0;i<=300;i++){const x=x0+(G.x1-x0)*i/300,y=f(x);if(Number.isFinite(y))q.push([X(x),Y(Math.min(Math.max(y,y0),G.y1))])}if(!q.length)return'';const e=Y(o.s.up?G.y1:y0);return `<path stroke="none" d="M${q[0][0]} ${e}L${q.join('L')}L${q[q.length-1][0]} ${e}Z"/><path fill="none" d="M${q.join('L')}"/>`};
 D.tangent=(p,o)=>{const f=fn(o.s.f),a=o.s.x,m=(f(a+1e-5)-f(a-1e-5))/2e-5,{x0,X,Y}=view(),y=x=>f(a)+m*(x-a),w=(G.x1-x0)/5;return L([X(a-w),Y(y(a-w))],[X(a+w),Y(y(a+w))])+C([X(a),Y(f(a))],4,'fill="currentColor"')+T([X(a)+40,Y(f(a))+18],'slope '+r2(m),13)};
@@ -404,10 +427,10 @@ panels.after(wrap,$('msg'));document.querySelectorAll('body>.r:empty').forEach(e
 geoBtn('Click to plot').id='plotbtn';geoBtn('Click to plot').onclick=()=>setPlot(!plotting);
 const add_=geoBtn('Add point'),typed=add_.onclick;add_.id='addbtn';add_.onclick=()=>$('px').value===''&&$('py').value===''?setPlot(!plotting):typed();
 setPlot(false)}
-function setPlot(on){plotting=on;if(on){needAxes();sel=[];render()}for(const id of['plotbtn','addbtn'])$(id).classList.toggle('on',on);$('selbtn').classList.toggle('on',!on);S.style.cursor=on?'crosshair':'default';say(on?'Click the graph to place points. Press the button again, Select or Esc to stop.':'Select: click a shape to move or delete it.')}
+function setPlot(on){arm(null);plotting=on;if(on){needAxes();sel=[];render()}for(const id of['plotbtn','addbtn'])$(id).classList.toggle('on',on);$('selbtn').classList.toggle('on',!on);S.style.cursor=on?'crosshair':'default';say(on?'Click the graph to place points. Press the button again, Select or Esc to stop.':'Select: click a shape to move or delete it.')}
 document.addEventListener('keydown',e=>{if(e.key=='Escape'){setPlot(false);sel=[];render()}});
 layout();$('fsz').onchange=()=>{cache={};render()};
 for(const[id,b]of[['txt','lab'],['fx','plot'],['px','addbtn'],['py','addbtn']])$(id).onkeydown=e=>{if(e.key=='Enter')$(b).click()};
-list();try{const t=localStorage.getItem('dd');if(t)load(t)}catch(e){}
+boardTools();list();try{const t=localStorage.getItem('dd');if(t)load(t)}catch(e){}
 for(const[id,ic]of[['ins','post_add'],['png','download'],['lab','label'],['plot','show_chart'],['scale','fit_screen']])$(id).innerHTML=btn(ic,$(id).textContent);
 </script></body></html>
