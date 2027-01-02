@@ -15,6 +15,11 @@ input[type=checkbox]{accent-color:var(--pri)}
 .i{font-family:'Material Symbols Outlined';font-size:18px;line-height:1}
 svg{width:100%;max-width:700px;background:#fff;border-radius:12px;box-shadow:0 1px 4px #0003;touch-action:none;display:block}
 :focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+.bar{position:sticky;top:0;z-index:5;background:var(--surf);padding:6px 0}
+button.on{background:var(--pri);color:var(--on)}
+.tabs{gap:2px;border-bottom:1px solid var(--line)}.tab{border-radius:12px 12px 0 0;background:none;padding:0 10px}
+.panels{max-height:32vh;overflow:auto;margin-bottom:8px}.panel[hidden]{display:none}
+svg{max-height:62vh;margin:auto}
 </style></head><body>
 <div class="r"><select id="cat"></select></div><div class="r" id="tools"></div>
 <div class="r"><input id="txt" size="14" placeholder="Label, e.g. H_2O"><button id="lab">Add label</button>
@@ -289,15 +294,15 @@ const tf=o=>o.rc?`transform="translate(${o.rc}) rotate(${o.r||0}) scale(${o.z||1
 function local(o,q){if(!o.rc)return q;const a=-(o.r||0)*Math.PI/180,x=q[0]-o.rc[0],y=q[1]-o.rc[1],z=o.z||1;return[o.rc[0]+(x*Math.cos(a)-y*Math.sin(a))/z,o.rc[1]+(x*Math.sin(a)+y*Math.cos(a))/z]}
 function render(){const bw=$('bw').checked,mode=$('lm').value;let k=0;const gray=t=>bw?t.replace(/#[0-9a-f]{6}/g,'#b8b8b8'):t;
 const art=O.map((o,i)=>{const c=bw?'#000':o.c||'#000',q=o.t=='label'&&mode!='show'?{...o,s:mode=='blank'?'______':String.fromCharCode(65+k++%26)}:o,b=body(q),F=fillOf(o,bw);
-return `<g data-i="${i}" pointer-events="all" ${tf(o)} ${sel.includes(i)?'style="filter:drop-shadow(0 0 3px #d0006f)"':''}><g color="${c}" stroke="currentColor" stroke-width="${o.w||2}" ${F.a}>${F.d}${b}</g><g stroke="transparent" stroke-width="12">${o.t=='image'?'':b.replace(/<text.*?<\/text>/g,'').replace(/stroke-width="5"/g,'')}</g></g>`}).join('');
-const o=sel.length==1&&O[sel[0]];S.innerHTML=gray(paper())+`<g id="art" fill="none" color="#000" stroke="currentColor" stroke-width="2">${art}</g>`+`<g fill="none" stroke="#d0006f" stroke-dasharray="4 4">${guide.join('')}</g>`+(o&&!['raw','axes','graph','region','tangent','point','label'].includes(o.t)?`<g ${tf(o)}>${o.p.map((p,j)=>C(p,7,`data-h="${j}" fill="#d0006f" opacity=".7"`)).join('')}</g>`:'');
-try{localStorage.setItem('dd',JSON.stringify({O,G}))}catch(e){say('Too large to auto-save. Use Save file.')}}
+return `<g data-i="${i}" pointer-events="all" ${tf(o)}><g color="${c}" stroke="currentColor" stroke-width="${o.w||2}" ${F.a}>${F.d}${b}</g><g stroke="transparent" stroke-width="12">${o.t=='image'?'':b.replace(/<text.*?<\/text>/g,'').replace(/stroke-width="5"/g,'')}</g></g>`}).join('');
+const o=sel.length==1&&O[sel[0]];S.innerHTML=gray(cachedPaper())+`<g id="art" fill="none" color="#000" stroke="currentColor" stroke-width="2">${art}</g>`+`<g fill="none" stroke="#d0006f" stroke-dasharray="4 4">${guide.join('')}</g>`+(o&&!['raw','axes','graph','region','tangent','point','label'].includes(o.t)?`<g ${tf(o)}>${o.p.map((p,j)=>C(p,7,`data-h="${j}" fill="#d0006f" opacity=".7"`)).join('')}</g>`:'');
+marks();autosave()}
 S.onpointerdown=e=>{S.focus();if(plotting){point(gs(pt(e)));return}const h=e.target.dataset.h,g=e.target.closest('[data-i]');
 if(h!=null)drag={h:+h};else if(g){const i=+g.dataset.i,set=O[i].gid?O.map((o,j)=>o.gid==O[i].gid?j:-1).filter(j=>j>=0):[i];if(e.shiftKey)sel=[...sel.filter(x=>!set.includes(x)),...set];else if(!sel.includes(i))sel=set;drag={}}else{sel=[];render();return}
 save();drag.a=pt(e);drag.o=JSON.parse(JSON.stringify(sel.map(i=>O[i])));S.setPointerCapture(e.pointerId);render()};
 S.onpointermove=e=>{if(!drag)return;const q=pt(e);
 if(drag.h!=null){const o=O[sel[0]],l=local(o,q);o.p[drag.h]=o.t=='cline'?gs(l):align([sn(l[0]),sn(l[1])])}else{let dx=q[0]-drag.a[0],dy=q[1]-drag.a[1];const fine=sel.length>1||['label','point'].includes(O[sel[0]].t);dx=fine?Math.round(dx):sn(dx);dy=fine?Math.round(dy):sn(dy);
-sel.forEach((i,n)=>{const o=O[i],s=drag.o[n];o.p=s.p;o.rc=s.rc;mv(o,dx,dy);if(o.t=='point'&&sel.length==1)o.p=[gs(o.p[0])]})}render()};
+sel.forEach((i,n)=>{const o=O[i],s=drag.o[n];o.p=s.p;o.rc=s.rc;mv(o,dx,dy);if(o.t=='point'&&sel.length==1)o.p=[gs(o.p[0])]})}schedule()};
 const need=()=>sel.length||(say('Select something first.'),0);
 const exact=o=>['line','arrow','double arrow','dashed','cline','polygon'].includes(o.t)||D[o.t]==D.polygon;
 function change(r,z){if(!need())return;save();sel.forEach(i=>{const o=O[i];if(exact(o)){const c=cen(o),a=r*Math.PI/180;o.p=o.p.map(q=>{const x=(q[0]-c[0])*z,y=(q[1]-c[1])*z;return[c[0]+x*Math.cos(a)-y*Math.sin(a),c[1]+x*Math.sin(a)+y*Math.cos(a)]})}else{if(!o.rc){const b=S.querySelector(`[data-i="${i}"]`).getBBox();o.rc=[b.x+b.width/2,b.y+b.height/2]}o.r=(o.r||0)+r;o.z=(o.z||1)*z}});render()}
@@ -311,6 +316,14 @@ const more_={'Undo':['undo',()=>{if(hist.length){redo.push(JSON.stringify(O));O=
 'Save file':['save',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({O,G})],{type:'application/json'}));a.download='drawing.json';a.click()}],
 'Save template':['bookmark_add',()=>{const n=$('tn').value.trim();if(!n||!O.length)return say('Draw something and type a template name.');const t=read();t[n]=sel.length?sel.map(i=>O[i]):O;try{localStorage.setItem('ddt',JSON.stringify(t));list();say('Template saved.')}catch(e){say('Could not save the template.')}}],
 'Insert template':['library_add',()=>{const t=read()[$('tpl').value];if(!t)return say('No template saved yet.');save();const id=Date.now(),start=O.length;O.push(...t.map(o=>({...o,gid:id})));sel=t.map((_,i)=>start+i);render()}]};
+
+// speed: draw once per frame, save after a pause, reuse the paper
+let frameId=0,saveId=0,cache={};
+const schedule=()=>{if(!frameId)frameId=requestAnimationFrame(()=>{frameId=0;render()})};
+const autosave=()=>{clearTimeout(saveId);saveId=setTimeout(()=>{try{localStorage.setItem('dd',JSON.stringify({O,G}))}catch(e){say('Too large to auto-save. Use Save file.')}},700)};
+function cachedPaper(){const key=JSON.stringify([$('bg').value,G,O.filter(o=>o.t=='axes').map(o=>!!o.k)]);if(cache.key!==key)cache={key,s:paper()};return cache.s}
+function marks(){for(const i of sel){const g=S.querySelector(`[data-i="${i}"]`);if(!g)continue;const b=g.getBBox();S.insertAdjacentHTML('beforeend',`<g pointer-events="none" ${tf(O[i])}><rect x="${b.x-4}" y="${b.y-4}" width="${b.width+8}" height="${b.height+8}" fill="none" stroke="#d0006f" stroke-dasharray="5 4"/></g>`)}
+S.querySelectorAll('[data-h]').forEach(h=>h.parentElement.parentElement.append(h.parentElement))}
 menu();render();
 // shading
 
@@ -361,6 +374,25 @@ for(const n in more_){const b=document.createElement('button');b.innerHTML=btn(.
 $('lm').onchange=$('bw').onchange=render;$('zoom').onchange=()=>{S.style.maxWidth='none';S.style.width=$('zoom').value+'%'};
 function load(t){const d=JSON.parse(t);if(!Array.isArray(d.O))throw 0;save();O=d.O;G=d.G||G;sel=[];for(const k in G)$(k).value=G[k];render()}
 $('open').onchange=e=>{const r=new FileReader();r.onload=()=>{try{load(r.result)}catch(x){say('That is not a saved drawing.')}};if(e.target.files[0])r.readAsText(e.target.files[0])};
-list();try{const t=localStorage.getItem('dd');if(t)load(t)}catch(e){}
+// compact layout: fixed top bar + tabs, canvas always close
+function layout(){const row=id=>$(id).closest('.r'),make=(tag,cls)=>{const e=document.createElement(tag);e.className=cls;return e};
+const bar=make('div','r bar'),tabs=make('div','r tabs'),wrap=S.parentElement,geoBtn=n=>[...$('geo').children].find(b=>b.textContent.endsWith(n));
+const tool=(icon,name,f,id)=>{const b=make('button','');b.innerHTML=btn(icon,name);b.onclick=f;if(id)b.id=id;bar.append(b);return b};
+tool('arrow_selector_tool','Select',()=>setPlot(false),'selbtn');tool('delete','Delete',()=>{if(need())del()});
+tool('undo','Undo',more_.Undo[1]);tool('redo','Redo',more_.Redo[1]);bar.append($('ins'));
+const text=make('div','r');text.append($('txt'),$('lab'));const graph=make('div','r');graph.append($('fx'),$('plot'));
+const out=make('div','r');out.append($('png'),$('pic').parentElement);
+const groups={Shapes:[row('cat'),$('tools')],Graph:[graph,row('x0'),row('px'),$('geo')],Text:[text],Style:[row('bg'),row('pat'),row('lm')],Edit:[$('acts')],Files:[row('tn'),out]};
+document.body.prepend(bar,tabs);const panels=make('div','panels');tabs.after(panels);
+for(const n in groups){const p=make('div','panel');p.hidden=n!='Shapes';p.append(...groups[n]);panels.append(p);const t=make('button','tab'+(p.hidden?'':' on'));t.textContent=n;
+t.onclick=()=>{const open=p.hidden;panels.querySelectorAll('.panel').forEach(x=>x.hidden=true);tabs.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));p.hidden=!open;t.classList.toggle('on',open)};tabs.append(t)}
+panels.after(wrap,$('msg'));document.querySelectorAll('body>.r:empty').forEach(e=>e.remove());
+[...$('acts').children].filter(b=>/(Undo|Redo|Delete)$/.test(b.textContent)).forEach(b=>b.remove());
+geoBtn('Click to plot').id='plotbtn';geoBtn('Click to plot').onclick=()=>setPlot(!plotting);
+const add_=geoBtn('Add point'),typed=add_.onclick;add_.id='addbtn';add_.onclick=()=>$('px').value===''&&$('py').value===''?setPlot(!plotting):typed();
+setPlot(false)}
+function setPlot(on){plotting=on;if(on){needAxes();sel=[];render()}for(const id of['plotbtn','addbtn'])$(id).classList.toggle('on',on);$('selbtn').classList.toggle('on',!on);S.style.cursor=on?'crosshair':'default';say(on?'Click the graph to place points. Press the button again, Select or Esc to stop.':'Select: click a shape to move or delete it.')}
+document.addEventListener('keydown',e=>{if(e.key=='Escape'){setPlot(false);sel=[];render()}});
+layout();list();try{const t=localStorage.getItem('dd');if(t)load(t)}catch(e){}
 for(const[id,ic]of[['ins','post_add'],['png','download'],['lab','label'],['plot','show_chart'],['scale','fit_screen']])$(id).innerHTML=btn(ic,$(id).textContent);
 </script></body></html>
