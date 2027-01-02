@@ -32,6 +32,7 @@ svg{max-height:62vh;margin:auto}
 <div class="r"><label>Labels <select id="lm"><option value="show">Show</option><option value="abc">A, B, C</option><option value="blank">Blanks</option></select></label><label><input type="checkbox" id="bw"> Black and white</label><label>Zoom <select id="zoom"><option value="100">100%</option><option value="150">150%</option><option value="200">200%</option></select></label></div>
 <div class="r"><input id="tn" size="12" placeholder="Template name"><select id="tpl" aria-label="Saved templates"></select><label>Open file <input type="file" id="open" accept=".json"></label></div>
 <div class="r"><label>Shading <select id="pat"><option value="">None</option><option value="solid">Colour</option><option value="diagonal">Diagonal</option><option value="cross">Cross</option><option value="horizontal">Horizontal</option><option value="vertical">Vertical</option><option value="dots">Dots</option></select></label><input type="color" id="fc" value="#1e88e5" aria-label="Shading colour"></div>
+<div class="r"><label>Graph number size <select id="fsz"><option value="14">Small</option><option value="18" selected>Large</option><option value="23">Extra large</option></select></label><label>Size in Word <select id="size"><option value="220">Small</option><option value="320" selected>Medium</option><option value="450">Full width</option></select></label></div>
 <div class="r" id="acts"></div>
 <div style="overflow:auto"><svg id="s" viewBox="0 0 600 600" tabindex="0"></svg></div>
 <div class="r" style="margin-top:6px"><button id="ins">Insert into Word</button><button id="png">Download PNG</button><label>Add picture <input type="file" id="pic" accept="image/*"></label></div>
@@ -96,9 +97,9 @@ return{x0,y0,X:x=>40+(x-x0)*520/(G.x1-x0),Y:y=>560-(y-y0)*520/(G.y1-y0)}}
 function axes(four){const{x0,y0,X,Y}=view(four),cl=(v,a,b)=>Math.min(Math.max(v,a),b),ox=X(cl(0,x0,G.x1)),oy=Y(cl(0,y0,G.y1));
 let s=L([40,oy],[575,oy])+L([ox,560],[ox,25])+head([ox,oy],[575,oy])+head([ox,oy],[ox,25]);if(ox>45)s+=head([ox,oy],[25,oy])+L([25,oy],[40,oy]);if(oy<555)s+=head([ox,oy],[ox,575])+L([ox,560],[ox,575]);
 const ticks=(a,b,k,f)=>{for(let n=Math.ceil(a/k);n*k<=b+1e-9;n++)if(n)f(n*k,+(n*k).toFixed(6)+'')};
-ticks(x0,G.x1,G.sx,(v,t)=>s+=L([X(v),oy-4],[X(v),oy+4])+T([X(v),oy+18],piText(v,t),12));
-ticks(y0,G.y1,G.sy,(v,t)=>s+=L([ox-4,Y(v)],[ox+4,Y(v)])+T([ox-18,Y(v)+4],t,12));
-return s+T([585,oy-8],'x')+T([ox+14,28],'y')+T([ox-12,oy+18],'O',14)}
+ticks(x0,G.x1,G.sx,(v,t)=>s+=L([X(v),oy-4],[X(v),oy+4])+T([X(v),oy+fs_()+6],piText(v,t),fs_()));
+ticks(y0,G.y1,G.sy,(v,t)=>s+=L([ox-4,Y(v)],[ox+4,Y(v)])+T([ox-8-fs_()*.7,Y(v)+fs_()*.35],t,fs_()));
+return s+T([585,oy-10],'x',fs_()+3)+T([ox+18,28],'y',fs_()+3)+T([ox-14,oy+fs_()+6],'O',fs_())}
 function curve(src){const f=Function('x','with(Math){return '+src.replace(/\^/g,'**')+'}'),{x0,y0,X,Y}=view();let d='',on=false;
 for(let i=0;i<=1500;i++){const x=x0+(G.x1-x0)*i/1500,y=f(x);if(Number.isFinite(y)&&y>=y0&&y<=G.y1){d+=(on?'L':'M')+X(x)+' '+Y(y);on=true}else on=false}return `<path d="${d}"/>`}
 const two=[[200,300],[400,300]],rad=[[300,300],[390,300]];
@@ -111,7 +112,7 @@ Graphs:{'2 axes':0,'4 axes':0},
 'Organic chemistry':{'single bond':[[270,300],[330,265]],'double bond':[[270,300],[330,265]],'triple bond':two,'wedge bond':[[270,300],[330,265]],'hash bond':[[270,300],[330,265]],benzene:[[300,300],[300,240]],hexagon:[[300,300],[300,240]],pentagon:[[300,300],[300,240]],arrow:two,equilibrium:two},
 Biology:{'animal cell':[[300,300],[480,300]],'plant cell':[[160,180],[440,420]]}};
 function add(t,p,s,k){save();O.push({t,p:JSON.parse(JSON.stringify(p)),s,k,c:$('col').value,w:$('wid').value});sel=[O.length-1];render()}
-function menu(){$('tools').innerHTML='';for(const n in cats[$('cat').value]){const b=document.createElement('button');b.textContent=n;b.onclick=()=>{const q=cats[$('cat').value][n];if(!q)add('axes',[[0,0]],null,n=='4 axes');else add(D[n]?n:'polygon',q,n=='element box'||$('cat').value=='Statistics'?$('txt').value.trim():undefined)};$('tools').append(b)}}
+function menu(){$('tools').innerHTML='';for(const n in cats[$('cat').value]){const b=document.createElement('button');b.textContent=n;b.onclick=()=>{const q=cats[$('cat').value][n];if(!q){const old=O.findIndex(o=>o.t=='axes');if(old<0)add('axes',[[0,0]],null,n=='4 axes');else{save();O[old].k=n=='4 axes';render()}}else if(n=='figure number')add('label',q,'Fig. '+(O.filter(o=>/^Fig\. /.test(o.s)).length+1));else if(n=='marks')add('label',q,'['+(val()||'2')+' marks]');else add(D[n]?n:'polygon',q,$('cat').value=='Teacher'?val():n=='element box'||$('cat').value=='Statistics'?$('txt').value.trim():undefined)};$('tools').append(b)}}
 function body(o){return o.t=='raw'?`<g transform="translate(${o.p[0]})">${o.s}</g>`:D[o.t](o.p,o)}
 const pt=e=>{const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(S.getScreenCTM().inverse());return[q.x,q.y]},sn=v=>snap?Math.round(v/10)*10:Math.round(v);
 S.onpointerup=S.onpointercancel=()=>{drag=null;if(guide.length){guide=[];render()}};
@@ -119,7 +120,7 @@ function del(){save();O=O.filter((_,i)=>!sel.includes(i));sel=[];render()}
 S.onkeydown=e=>{const m={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(m&&sel.length){e.preventDefault();save();const k=e.shiftKey?10:1;sel.forEach(i=>mv(O[i],m[0]*k,m[1]*k));render()}if(e.key=='Delete'||e.key=='Backspace'){e.preventDefault();del()}};
 const lines=()=>sel.map(i=>O[i]).filter(o=>['line','arrow','double arrow','dashed','cline'].includes(o.t)).map(o=>o.p);
 const unit=(a,b)=>{const d=dist(a,b)||1;return[(b[0]-a[0])/d,(b[1]-a[1])/d]},go=(p,u,k)=>[p[0]+u[0]*k,p[1]+u[1]*k];
-function cross(){const l=lines();if(l.length<2)return say('Shift-click two lines first.');const[[a,b],[c,d]]=l,r=[b[0]-a[0],b[1]-a[1]],s=[d[0]-c[0],d[1]-c[1]],n=r[0]*s[1]-r[1]*s[0];if(Math.abs(n)<1e-6)return say('Those lines are parallel.');
+function cross(){const l=lines();if(l.length<2)return void say('Shift-click two lines first.');const[[a,b],[c,d]]=l,r=[b[0]-a[0],b[1]-a[1]],s=[d[0]-c[0],d[1]-c[1]],n=r[0]*s[1]-r[1]*s[0];if(Math.abs(n)<1e-6)return void say('Those lines are parallel.');
 const o=go(a,r,((c[0]-a[0])*s[1]-(c[1]-a[1])*s[0])/n),far=(x,y)=>unit(o,dist(o,x)>dist(o,y)?x:y);return{o,u:far(a,b),v:far(c,d)}}
 const acts={
 'Angle between':()=>{const x=cross();if(!x)return;const{o,u,v}=x,deg=Math.acos(Math.max(-1,Math.min(1,u[0]*v[0]+u[1]*v[1])))*180/Math.PI,a=go(o,u,32),b=go(o,v,32),m=unit(o,go(a,[b[0]-o[0],b[1]-o[1]],1));
@@ -272,6 +273,18 @@ add('label',[at((t0+t1)/2+.15*(t1-t0))],e)})],
 'Area':['square_foot',()=>{const q=picked();if(q.length<3)return say('Shift-click three or more points, going round the shape.');const a=q.map(p=>inv(p));let s=0;a.forEach((p,i)=>{const n=a[(i+1)%a.length];s+=p[0]*n[1]-n[0]*p[1]});add('label',[q.reduce((m,p)=>[m[0]+p[0]/q.length,m[1]+p[1]/q.length],[0,0])],'Area = '+r2(Math.abs(s)/2))}]};
 const btn=(icon,text)=>`<span class="i" aria-hidden="true">${icon}</span>${text}`;
 for(const n in geo){const b=document.createElement('button');b.innerHTML=btn(geo[n][0],n);b.onclick=geo[n][1];$('geo').append(b)}
+// teacher tools
+const fs_=()=>+$('fsz').value||18;
+const val=()=>$('txt').value.trim();
+D.dimension=(p,o)=>frame(...p,l=>L([0,0],[l,0])+head([l,0],[0,0])+head([0,0],[l,0])+L([0,-10],[0,10])+L([l,-10],[l,10])+T([l/2,-8],o.s||'5 cm'));
+D['equal marks 1']=p=>frame(...p,(l,m)=>L([0,0],[l,0])+L([m,-8],[m,8]));
+D['equal marks 2']=p=>frame(...p,(l,m)=>L([0,0],[l,0])+L([m-4,-8],[m-4,8])+L([m+4,-8],[m+4,8]));
+D['angle mark']=(p,o)=>{const[a,v,b]=p,u=unit(v,a),w=unit(v,b),s=go(v,u,32),e=go(v,w,32),m=unit(v,go(s,[e[0]-v[0],e[1]-v[1]],1));return L(v,a)+L(v,b)+`<path d="M${s}A32 32 0 0 ${u[0]*w[1]-u[1]*w[0]>0?1:0} ${e}"/>`+T(go(v,m,56),o.s||'x°')};
+D['data table']=(p,o)=>{const[x,y,w,h]=box(p),[r,c]=(/^(\d+)\s*[x×]\s*(\d+)$/i.exec(o.s||'')||[0,3,4]).slice(1).map(n=>Math.min(+n||1,20));let s='';for(let i=0;i<=r;i++)s+=L([x,y+h*i/r],[x+w,y+h*i/r]);for(let j=0;j<=c;j++)s+=L([x+w*j/c,y],[x+w*j/c,y+h]);return s};
+D['answer lines']=p=>{const[x,y,w,h]=box(p);let s='';for(let q=y;q<=y+h;q+=32)s+=L([x,q],[x+w,q],'stroke-width="1"');return s};
+D['answer grid']=p=>{const[x,y,w,h]=box(p);let s='';for(let q=x;q<=x+w;q+=20)s+=L([q,y],[q,y+Math.floor(h/20)*20],'stroke-width="0.7"');for(let q=y;q<=y+h;q+=20)s+=L([x,q],[x+Math.floor(w/20)*20,q],'stroke-width="0.7"');return s};
+D['MCQ options']=p=>['(A)','(B)','(C)','(D)'].map((t,i)=>T([p[0][0]+i*130,p[0][1]],t+' ______')).join('');
+cats.Teacher={dimension:[[180,420],[420,420]],'equal marks 1':two,'equal marks 2':two,'angle mark':[[420,380],[220,380],[370,230]],'data table':[[120,200],[480,380]],'answer lines':[[80,200],[520,400]],'answer grid':[[100,100],[500,400]],'MCQ options':[[90,520]],'figure number':[[300,560]],marks:[[540,60]]};
 for(const n in cats)$('cat').add(new Option(n));$('cat').onchange=menu;
 cats['Physics and circuits']['inclined plane']&&(D['inclined plane']=D.polygon);
 $('lab').onclick=()=>{if($('txt').value)add('label',[[300,100]],$('txt').value)};
@@ -285,7 +298,7 @@ const c=$('art').cloneNode(true);if($('keep').checked)c.insertAdjacentHTML('afte
 const src=`<svg xmlns="http://www.w3.org/2000/svg" width="${w*3}" height="${h*3}" viewBox="${x} ${y} ${w} ${h}">${new XMLSerializer().serializeToString(c)}</svg>`,im=new Image();
 im.onload=()=>{const k=document.createElement('canvas');k.width=w*3;k.height=h*3;const g=k.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,k.width,k.height);g.drawImage(im,0,0);done(k.toDataURL(),w)};im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(src)}
 $('ins').onclick=()=>png((u,w)=>{if(!window.Office||!Office.context||!Office.context.document)return say('Open this inside Word to insert, or use Download PNG.');
-Office.context.document.setSelectedDataAsync(u.split(',')[1],{coercionType:Office.CoercionType.Image,imageWidth:Math.min(w*.7,450)},r=>say(r.status=='succeeded'?'Inserted into your document.':'Could not insert: '+r.error.message))});
+Office.context.document.setSelectedDataAsync(u.split(',')[1],{coercionType:Office.CoercionType.Image,imageWidth:+$('size').value},r=>say(r.status=='succeeded'?'Inserted into your document.':'Could not insert: '+r.error.message))});
 $('png').onclick=()=>png(u=>{const a=document.createElement('a');a.href=u;a.download='diagram.png';a.click()});
 if(window.Office)Office.onReady();let redo=[];
 const cen=o=>o.rc||o.p.reduce((m,q)=>[m[0]+q[0]/o.p.length,m[1]+q[1]/o.p.length],[0,0]);
@@ -371,7 +384,7 @@ Flowchart:{'process box':P_('M0 25H100V75H0Z'),decision:P_('M50 10L100 50L50 90L
 for(const c in more2){cats[c]={};for(const n in more2[c]){D[n]=art(more2[c][n]);cats[c][n]=[[200,200],[400,400]]}}
 cats['Functional groups']={};for(const g of['OH','COOH','CHO','NH_2','CH_3','NO_2','C=O','O^−']){D[g]=p=>T(p[0],g,20);cats['Functional groups'][g]=one}
 for(const n in more_){const b=document.createElement('button');b.innerHTML=btn(...[more_[n][0],n]);b.onclick=more_[n][1];$('acts').append(b)}
-$('lm').onchange=$('bw').onchange=render;$('zoom').onchange=()=>{S.style.maxWidth='none';S.style.width=$('zoom').value+'%'};
+$('lm').onchange=$('bw').onchange=render;$('zoom').onchange=()=>{S.style.maxWidth=S.style.maxHeight='none';S.style.width=$('zoom').value+'%'};
 function load(t){const d=JSON.parse(t);if(!Array.isArray(d.O))throw 0;save();O=d.O;G=d.G||G;sel=[];for(const k in G)$(k).value=G[k];render()}
 $('open').onchange=e=>{const r=new FileReader();r.onload=()=>{try{load(r.result)}catch(x){say('That is not a saved drawing.')}};if(e.target.files[0])r.readAsText(e.target.files[0])};
 // compact layout: fixed top bar + tabs, canvas always close
@@ -382,7 +395,7 @@ tool('arrow_selector_tool','Select',()=>setPlot(false),'selbtn');tool('delete','
 tool('undo','Undo',more_.Undo[1]);tool('redo','Redo',more_.Redo[1]);bar.append($('ins'));
 const text=make('div','r');text.append($('txt'),$('lab'));const graph=make('div','r');graph.append($('fx'),$('plot'));
 const out=make('div','r');out.append($('png'),$('pic').parentElement);
-const groups={Shapes:[row('cat'),$('tools')],Graph:[graph,row('x0'),row('px'),$('geo')],Text:[text],Style:[row('bg'),row('pat'),row('lm')],Edit:[$('acts')],Files:[row('tn'),out]};
+const groups={Shapes:[row('cat'),$('tools')],Graph:[row('fsz'),graph,row('x0'),row('px'),$('geo')],Text:[text],Style:[row('bg'),row('pat'),row('lm')],Edit:[$('acts')],Files:[row('tn'),out]};
 document.body.prepend(bar,tabs);const panels=make('div','panels');tabs.after(panels);
 for(const n in groups){const p=make('div','panel');p.hidden=n!='Shapes';p.append(...groups[n]);panels.append(p);const t=make('button','tab'+(p.hidden?'':' on'));t.textContent=n;
 t.onclick=()=>{const open=p.hidden;panels.querySelectorAll('.panel').forEach(x=>x.hidden=true);tabs.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));p.hidden=!open;t.classList.toggle('on',open)};tabs.append(t)}
@@ -393,6 +406,8 @@ const add_=geoBtn('Add point'),typed=add_.onclick;add_.id='addbtn';add_.onclick=
 setPlot(false)}
 function setPlot(on){plotting=on;if(on){needAxes();sel=[];render()}for(const id of['plotbtn','addbtn'])$(id).classList.toggle('on',on);$('selbtn').classList.toggle('on',!on);S.style.cursor=on?'crosshair':'default';say(on?'Click the graph to place points. Press the button again, Select or Esc to stop.':'Select: click a shape to move or delete it.')}
 document.addEventListener('keydown',e=>{if(e.key=='Escape'){setPlot(false);sel=[];render()}});
-layout();list();try{const t=localStorage.getItem('dd');if(t)load(t)}catch(e){}
+layout();$('fsz').onchange=()=>{cache={};render()};
+for(const[id,b]of[['txt','lab'],['fx','plot'],['px','addbtn'],['py','addbtn']])$(id).onkeydown=e=>{if(e.key=='Enter')$(b).click()};
+list();try{const t=localStorage.getItem('dd');if(t)load(t)}catch(e){}
 for(const[id,ic]of[['ins','post_add'],['png','download'],['lab','label'],['plot','show_chart'],['scale','fit_screen']])$(id).innerHTML=btn(ic,$(id).textContent);
 </script></body></html>
